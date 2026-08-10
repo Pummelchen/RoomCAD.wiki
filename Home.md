@@ -1,6 +1,6 @@
 # RoomCAD Wiki
 
-RoomCAD is a native macOS shophouse space planner with a precise SwiftUI 2D editor and a realtime Swift and Metal 3D walkthrough. It is designed to make measured room planning approachable while preserving real-world dimensions, explicit survey confidence, and recoverable editing.
+RoomCAD is a native macOS shophouse space planner with a precise SwiftUI 2D editor and a real-time Swift and Metal 3D walkthrough. It is designed to make measured room planning approachable while preserving real-world dimensions, explicit survey confidence, and recoverable editing.
 
 ## Start here
 
@@ -19,12 +19,12 @@ RoomCAD is a native macOS shophouse space planner with a precise SwiftUI 2D edit
 - Places furniture with collision feedback, alignment guides, corner magnets, rotation, duplication, grid nudging, and multi-selection.
 - Names rooms by double-clicking the plan and keeps labels upright when the plan rotates.
 - Saves complete user-owned designs as versioned `.rcad` files and maintains local snapshots and recovery autosave.
-- Displays the same plan in a realtime 3D walkthrough with keyboard and mouse navigation.
+- Displays the same plan in a real-time 3D walkthrough with keyboard and mouse navigation.
 - Ships with a seven-room, bathroom-connected example that demonstrates dense manual planning around an existing stair core.
 
 ## Current status
 
-RoomCAD is an actively developed prototype for Apple-silicon Macs running macOS 14 or later. It builds from source with Swift 6.3 and the Xcode command-line tools. The local build workflow produces an ad-hoc-signed app bundle; there is no notarized binary release at present.
+RoomCAD is an actively developed prototype for Apple silicon Macs running macOS 14 or later. It builds from source with Swift 6.3 and the Xcode command-line tools. The local build workflow produces an app bundle with an ad hoc signature; there is no notarized binary release at present.
 
 The app contains survey values with different confidence levels. Confirmed, sketch-derived, calculated, inferred, and photo-estimated values are identified in the inspector and the survey documentation.
 
