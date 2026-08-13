@@ -8,7 +8,7 @@ reverse proxy.
 
 | Piece | Role |
 | --- | --- |
-| Caddy | serves `V2/web/` and reverse-proxies `/api/*` to the Python API |
+| Caddy | serves `roomcad/web/` and reverse-proxies `/api/*` to the Python API |
 | `server.py` | Python API (save / load / list / delete + live updates), run under systemd |
 | `rooms.db` | SQLite database (WAL mode) holding all rooms and versions |
 
@@ -60,7 +60,7 @@ Run `server.py` under systemd so it starts on boot and restarts on failure:
 ```ini
 # /etc/systemd/system/roomcad.service
 [Unit]
-Description=RoomCAD V2 save API
+Description=RoomCAD save API
 After=network.target
 
 [Service]

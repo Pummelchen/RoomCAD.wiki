@@ -40,7 +40,7 @@ framework. The server side is a small Python script.
 
 ## Local development
 
-`V2/web/serve.sh` runs Caddy on `http://localhost:8080`. The local server has
+`roomcad/web/serve.sh` runs Caddy on `http://localhost:8080`. The local server has
 no `/api` backend, so save/live features need a deployment running `server.py`.
 Headless Chrome (`--headless=new --enable-unsafe-swiftshader`) is useful for
 smoke-testing the 3D build.
