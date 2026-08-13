@@ -4,8 +4,10 @@
 - [Getting Started](Getting-Started)
 - [2D Editor Guide](2D-Editor-Guide)
 - [3D Walkthrough](3D-Walkthrough)
-- [Demo Layout and Survey](Demo-Layout-and-Survey)
-- [File Format and Recovery](File-Format-and-Recovery)
+- [Hosting and Deployment](Hosting-and-Deployment)
+- [Server API and Storage](Server-API-and-Storage)
+- [Live Collaboration](Live-Collaboration)
+- [File Format](File-Format)
 - [Architecture and Development](Architecture-and-Development)
 - [Troubleshooting](Troubleshooting)
 
