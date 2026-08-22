@@ -78,6 +78,13 @@ Once placed, a public area is a real object: click to select it, drag a **red
 corner handle** to resize, drag the middle to move it, and right-click for a
 menu with its size and **Delete public area**. `⌫` deletes the selected one.
 
+**They tile, they never stack.** Areas land on the active grid (1, 2 or 5 cm),
+an edge brought close to a neighbour snaps flush against it, and one drawn over
+a neighbour is trimmed back to its edge rather than laid on top. Dragging one
+into another slides it along the contact instead of sticking. They stay
+separate objects throughout — each keeps its own selection, size readout and
+delete action.
+
 The automatic room layout leaves public areas alone.
 
 ## Labels
@@ -89,6 +96,20 @@ the drawing needs. Select one to edit its text and cap height in the inspector,
 A label turns with the plan so it stays on whatever it names, but it is flipped
 upright whenever the rotation would otherwise leave it upside down — the same
 convention a drafting program uses.
+
+## Room areas
+
+Every enclosed room that has a door shows its floor area in m², dropped into
+the emptiest part of the room — the caption looks for the spot with the most
+clearance from furniture, labels and the walls, so it never lands on the bed.
+Move the furniture and the caption moves out of the way.
+
+Rooms are worked out from the walls themselves, so this needs nothing from you:
+draw a room, give it a door, and the area appears. A doorway does not merge two
+rooms into one — a door is still a wall as far as measuring goes. Circulation
+is skipped, since a corridor is already labelled PUBLIC and shows its size in
+the inspector. If a room is too small to hold the caption at the current zoom,
+it is left out rather than drawn as a smudge — zoom in and it appears.
 
 ## Dimensions
 
