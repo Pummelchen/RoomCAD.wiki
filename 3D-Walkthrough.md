@@ -35,16 +35,14 @@ leave the room open for hours.
 ## Floor selector
 
 The inspector (right sidebar) has **Outside floor ▲/▼**. It raises or lowers
-the city so you can simulate any floor (1 = ground floor, default 2).
+the room so you can simulate any floor (1 = ground floor, default 2).
 
 ## Outside the windows
 
-Windows are transparent and show a procedural city — roads, intersections,
-sidewalks and office buildings with lit windows and shop fronts on the ground
-floor. The editable 2D canvas is never rendered outside the building: a
-2.4-metre pedestrian path begins directly at the real wall envelope, followed
-by a continuous road ring. Zebra crossings and streets on all four sides join
-that ring to the surrounding city grid.
+Windows are transparent. RoomCAD deliberately ships with no built-in exterior
+city, terrain, road or sidewalk generator, so a future city library can be
+added independently. The editable 2D canvas is never rendered outside the
+real building envelope.
 
 ## Easter egg
 

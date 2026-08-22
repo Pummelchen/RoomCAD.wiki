@@ -9,7 +9,7 @@ the same time.
 
 - [Getting Started](Getting-Started) — first steps: login, create and save a room.
 - [2D Editor Guide](2D-Editor-Guide) — walls, doors, windows, furniture and lights.
-- [3D Walkthrough](3D-Walkthrough) — movement, physics, lighting and the city.
+- [3D Walkthrough](3D-Walkthrough) — movement, physics and real solar lighting.
 
 ## Running and operating
 

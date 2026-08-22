@@ -9,9 +9,9 @@ framework. The server side is a small Python script.
 | --- | --- |
 | UI | plain HTML/CSS/JS ES modules |
 | 2D editor | HTML5 canvas |
-| 3D renderer | [Three.js](https://threejs.org) r160 (vendored) |
+| 3D renderer | [Three.js](https://threejs.org) r186dev (vendored) |
 | Physics | [Rapier](https://rapier.rs) (WASM, vendored) |
-| Post-processing | Three.js EffectComposer + UnrealBloomPass + SSAOPass |
+| Post-processing | Three.js WebGPU TSL SSAO + bloom |
 | Backend | Python stdlib `http.server` + `sqlite3` |
 | Web server | Caddy (static files + `/api/*` reverse proxy) |
 
@@ -20,7 +20,7 @@ framework. The server side is a small Python script.
 - `plan.js` — room model, grid/snapping, wall geometry, opening spacing, the JSON format, furniture wall-collision.
 - `store.js` — editing state and operations, undo/redo, save/open, `applyRemoteRoom` for live updates.
 - `editor2d.js` — 2D canvas rendering, tools, zoom/pan, red/green placement feedback.
-- `walk3d.js` — Three.js scene: city, sun (solar position), PBR lighting, bloom/SSAO, Rapier player physics, paintball.
+- `walk3d.js` — Three.js scene: sky and Singapore solar position, PBR lighting, bloom/SSAO, Rapier player physics, paintball.
 - `app.js` — toolbar/inspector wiring, keyboard, server API calls, auto-save + SSE live collaboration.
 - `audio.js` — procedural Web Audio sounds.
 - `login.js` — password gate + cookie.
@@ -31,11 +31,10 @@ framework. The server side is a small Python script.
   and kid-friendly ("not AutoCAD").
 - **Rapier for 3D physics** — the player is a capsule; walls split by doorways,
   a ceiling and door headers are solid; furniture tops are climbable.
-- **Procedural city + solar sun** — the outside world and daylight are
-  generated at runtime (no asset files), and the sun follows Singapore time.
-  The 3D building uses its real wall envelope, rather than the larger 2D
-  editing canvas; a pedestrian path, road ring, crossings and city-street
-  links begin directly outside that envelope.
+- **Standalone room + solar sun** — RoomCAD renders the room and its real
+  Singapore solar daylight without a bundled city, terrain, road or tree
+  generator. The 3D building uses its real wall envelope rather than the
+  larger 2D editing canvas, leaving exterior integration to a future library.
 - **SQLite + WAL + versioning** — every save is a new version so nothing is
   overwritten; WAL lets concurrent readers and the writer coexist.
 - **SSE for live updates** — a lightweight push channel, simpler than

@@ -32,7 +32,7 @@ middle to move the whole wall.
   the nearest neighbour or the wall end on **both sides**.
 - Doors are **open by default**. Double-click to open/close; the inspector
   sets the **swing** (inside/outside).
-- Windows are transparent in 3D and reveal the city.
+- Windows are transparent in 3D and are ready for a future exterior integration.
 
 ## Furniture and lights
 
