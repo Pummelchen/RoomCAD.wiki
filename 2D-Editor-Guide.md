@@ -16,6 +16,7 @@ top of the plan is **north (0°)**. All measurements are centimetres.
 | Furniture | sidebar / `F` | click the floor to place; `R` turns 90° |
 | Light | sidebar | 60 W bulb or 200 W office panel, mounted on the ceiling |
 | Public | sidebar | drag a rectangle to mark shared floor space |
+| Label | sidebar / `T` | click to drop text anywhere on the plan |
 
 ## Grid and snapping
 
@@ -28,17 +29,25 @@ live length while you drag.
 
 ## Walls
 
-Axis-aligned only. Drag an **endpoint** to resize, the **middle** to move the
-whole wall. Walls shorter than 30 cm are discarded.
+Axis-aligned only. Select a wall and it grows a **red dot at each end** — drag
+one to make that end longer or shorter. Drag the middle to move the whole wall.
+Walls shorter than 30 cm are discarded.
 
-Where two walls meet, RoomCAD extends each end across its neighbour so the
-corner is one solid piece in 3D — free-standing ends keep exactly the length
-you drew.
+**Ends snap in.** Bring a wall end near another wall and it locks onto that
+wall's centreline, whether you stopped short of it or ran past it. Corners win
+over the middle of a wall, so a room closes at its corner rather than landing
+beside it. Drawing a *new* wall into an existing one does the same thing. This
+is what stops the hairline gaps that used to leak light in 3D.
+
+A free-standing end never snaps, so a wall you meant to leave open keeps
+exactly the length you drew.
 
 ## Doors and windows
 
 - Slide an opening along its wall. Chips show the distance **on both sides**:
   to the wall ends and to the neighbouring opening.
+- Select one and it grows a **red dot at each end**. Drag either to resize it
+  from that side; the other end stays put.
 - Set an exact position or width in the inspector instead of dragging.
 - Doors are **open by default**. Double-click a door (or right-click →
   *Close door*) to toggle it; the inspector sets which way it swings.
@@ -62,8 +71,32 @@ dresser, armchair.
 ## Public areas
 
 **Public** marks floor that belongs to everyone — a corridor, a living room.
-It is drawn as a green rectangle and, importantly, the automatic layout leaves
-it alone.
+Drag out a rectangle and both side lengths are shown in centimetres **while you
+drag**, so you get the size right first time rather than checking afterwards.
+
+Once placed, a public area is a real object: click to select it, drag a **red
+corner handle** to resize, drag the middle to move it, and right-click for a
+menu with its size and **Delete public area**. `⌫` deletes the selected one.
+
+The automatic room layout leaves public areas alone.
+
+## Labels
+
+**Label** (`T`) drops text anywhere on the plan — room names, notes, whatever
+the drawing needs. Select one to edit its text and cap height in the inspector,
+`R` (or right-click → *Turn 90°*) turns it, and it moves by dragging.
+
+A label turns with the plan so it stays on whatever it names, but it is flipped
+upright whenever the rotation would otherwise leave it upside down — the same
+convention a drafting program uses.
+
+## Dimensions
+
+Every wall, door and window carries a **permanent dimension line**: extension
+lines, architect's ticks and a centimetre readout, sitting on the outside of
+the plan so the middle stays clear. Door and window dimensions are tinted and
+sit closer in, so the two rows never collide. Anything too short to letter at
+the current zoom is left out rather than crowded — zoom in and it appears.
 
 ## Automatic floor layout
 

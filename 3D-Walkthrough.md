@@ -31,6 +31,10 @@ Two lighting modes, toggled with `L`:
 - **Placed lights only** — the sun is off and your bulbs and panels do the
   work. This is the mode to check whether a room is actually lit.
 
+Overhead, three cloud decks drift at different speeds and directions. Nothing
+morphs on its own — the shapes change because the layers slide across each
+other, which costs nothing and reads as weather. Look up to see them.
+
 The sun is a real solar position for **Singapore**, driven by the
 **Time of day** control in the inspector (0–24 h, default 15:00). It does not
 move on its own — you set the hour, and the sky, shadow direction and colour
