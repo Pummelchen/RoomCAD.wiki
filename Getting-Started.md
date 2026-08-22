@@ -47,12 +47,25 @@ Anything went wrong? `⌘Z` undoes, `⇧⌘Z` redoes.
 
 ## 4. Save
 
-Click **💾 Save**. The room is stored on the server as `ternak_room1`,
-`ternak_room2`, … and **every save creates a new version** — nothing is ever
-overwritten. The status bar confirms `Saved as ternak_room3 · v7`.
+Click **💾 Save**. **The Room Name is the file name.** Call a design
+*Attic Flat* and it is saved as `Attic-Flat`, appearing at the top of
+**My Rooms** at **v0** — the original, before anything has been saved on top
+of it.
 
-To go back in time, open **📂 Open…**, pick a room, then choose a version from
-the list.
+- Saving again under the same name adds a version: v1, v2, and so on. Nothing
+  is ever overwritten.
+- **Changing the Room Name and saving starts a new design**, at v0, and leaves
+  the one you forked from exactly as it was. That is how you branch a layout
+  without losing the version you liked.
+- Leave the name empty and the server picks one for you (`ternak_room1`, …).
+
+Names are turned into file names: spaces and punctuation become dashes, and
+accents fold to their base letter (*Küche* → `Kuche`), because server file
+names are restricted to letters, digits, `-` and `_`.
+
+My Rooms lists the most recently saved design first, so what you just saved is
+at the top. To go back in time, open **📂 Open…**, pick a design, then choose a
+version from the list.
 
 `⬇️ Export` downloads the same design as a `.rcad` file you can keep or
 re-import later.

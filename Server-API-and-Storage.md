@@ -94,8 +94,13 @@ CREATE TABLE browser_sessions (
 
 ## Versioning
 
-`POST /api/save` always **inserts** `version = max(version) + 1`. Nothing is
-ever overwritten, so any earlier state can be reopened from the version list.
+`POST /api/save` always **inserts** `version = max(version) + 1`, starting at
+**v0** for a file's first save. Nothing is ever overwritten, so any earlier
+state can be reopened from the version list.
+
+The room name comes from the client, derived from the design's Room Name, so
+saving under a new name creates a new room rather than versioning the old one.
+`GET /api/rooms` lists the most recently saved first.
 
 ## Which design does a browser see?
 
