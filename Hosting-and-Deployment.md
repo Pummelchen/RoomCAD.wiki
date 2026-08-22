@@ -52,6 +52,13 @@ uploads `server.py`, installs the systemd unit and the Caddy/nginx configs,
 then restarts everything. It **never touches `rooms.db` or `roomcad.env`**, so
 live data and the password survive.
 
+`deploy.sh` validates the Caddyfile **with the Caddy on the target host** before
+installing it, and aborts without touching anything if it does not parse.
+Caddy directives come and go between versions — this host runs 2.6.2, so a
+config that validates against a newer local binary can still be rejected here.
+A failed reload leaves the running site up, which means an invalid file
+installed to `/etc/caddy/Caddyfile` would go unnoticed until the next restart.
+
 > Bump `roomcad/web/version.js` before deploying a user-facing fix. The footer
 > shows that version, which is how you confirm what is actually live.
 
@@ -75,13 +82,19 @@ ssh root@host 'caddy validate --config /tmp/Caddyfile.new &&
 ## Key configuration details
 
 **Caddy** — the `/api/*` block needs `flush_interval -1`, or Server-Sent
-Events are buffered and live collaboration appears broken:
+Events are buffered and live collaboration appears broken. It also has to
+forward nginx's `X-Forwarded-*` headers: by default Caddy replaces them with
+its own view, so the API sees `http` instead of `https` (and stops marking the
+session cookie `Secure`) and sees nginx's loopback address instead of the real
+client (making the login throttle global instead of per-client):
 
 ```caddyfile
 :8077 {
 	handle /api/* {
 		reverse_proxy 127.0.0.1:8078 {
 			flush_interval -1
+			header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
+			header_up X-Forwarded-For {http.request.header.X-Forwarded-For}
 		}
 	}
 	handle {
