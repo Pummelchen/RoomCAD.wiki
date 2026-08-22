@@ -59,9 +59,14 @@ exactly the length you drew.
 Ten pieces: bed, table, chair, wardrobe, desk, sofa, bookshelf, nightstand,
 dresser, armchair.
 
-- While you drag, the item turns **green** where it fits and **red** where it
-  would hit a wall or another item. Flush against a wall (0 cm) is allowed;
-  overlapping is not.
+- **Nothing blocks a drag.** Carry a piece wherever you like — across the room,
+  through a wall, on top of another piece. It follows the cursor and simply
+  turns **red** while it is somewhere it does not fit, **green** where it does.
+- The red stays until the piece actually fits: it is a property of where the
+  item is, not a flash while you drag. Move it, turn it (`R`) or nudge it with
+  the arrow keys until it clears. Placing and nudging are not blocked either.
+- Flush against a wall (0 cm) counts as fitting; overlapping does not.
+- The one hard limit is the drawing canvas — a piece cannot be dragged off it.
 - Chips show the gap to the nearest wall and the nearest other item.
 - Arrow keys nudge the selection by one grid step.
 - A **light** is a fixture, not furniture: it mounts under the ceiling and may
