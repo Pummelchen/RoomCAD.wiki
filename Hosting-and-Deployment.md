@@ -1,33 +1,84 @@
 # Hosting and Deployment
 
-RoomCAD is a static site plus a small Python API. The reference deployment is
-a Debian VPS with [Caddy](https://caddyserver.com) as the web server and
-reverse proxy.
+RoomCAD is a static site plus a small Python API. The reference deployment is a
+Debian VPS.
 
-## Components
+## How a request flows
+
+```
+browser ──HTTPS──► nginx :443            (Let's Encrypt, owns 80/443)
+                     │
+                     └──proxy──► Caddy :8077
+                                   ├── /api/*  ──► server.py 127.0.0.1:8078 ──► rooms.db
+                                   └── /*      ──► /var/roomcad/web  (static)
+```
+
+nginx is in front because it already owns 80/443 on this host for another
+site, so Caddy cannot bind them. On a host where Caddy *can* own 443, drop the
+nginx layer and let Caddy terminate TLS itself.
 
 | Piece | Role |
 | --- | --- |
-| Caddy | serves `roomcad/web/` and reverse-proxies `/api/*` to the Python API |
-| `server.py` | Python API (save / load / list / delete + live updates), run under systemd |
-| `rooms.db` | SQLite database (WAL mode) holding all rooms and versions |
+| nginx | TLS termination for `roomcad.91.99.176.243.nip.io`, proxy to Caddy |
+| Caddy | serves `/var/roomcad/web`, reverse-proxies `/api/*` |
+| `server.py` | the API, under systemd on `127.0.0.1:8078` |
+| `rooms.db` | SQLite (WAL) — every room and every version |
+| `roomcad.env` | the shared password, mode `600`, **never in git** |
 
-## Caddy
+## On-disk layout
 
-The Caddyfile serves the web files on one port and the same files over HTTPS
-on another, and forwards API traffic to the local API port:
+```
+/var/roomcad/
+  server.py          # the API
+  rooms.db           # SQLite database
+  roomcad.env        # ROOMCAD_PASSWORD=…   (chmod 600, host-local)
+  web/               # the static app
+/etc/systemd/system/roomcad.service
+/etc/caddy/Caddyfile
+/etc/nginx/sites-available/roomcad.conf
+```
+
+## Deploying a change
+
+From `roomcad/server/`:
+
+```bash
+./deploy.sh                    # default host
+./deploy.sh root@your-host     # or an explicit one
+```
+
+It rsyncs `web/` with `--delete` (so removed modules really disappear),
+uploads `server.py`, installs the systemd unit and the Caddy/nginx configs,
+then restarts everything. It **never touches `rooms.db` or `roomcad.env`**, so
+live data and the password survive.
+
+> Bump `roomcad/web/version.js` before deploying a user-facing fix. The footer
+> shows that version, which is how you confirm what is actually live.
+
+### Manual equivalents
+
+```bash
+# web only
+rsync -az --delete --exclude=bin --exclude=photos web/ root@host:/var/roomcad/web/
+
+# API only
+scp server.py root@host:/var/roomcad/server.py && ssh root@host 'systemctl restart roomcad'
+
+# Caddyfile (must end up 644 root:caddy, or the reload fails)
+scp Caddyfile root@host:/tmp/Caddyfile.new
+ssh root@host 'caddy validate --config /tmp/Caddyfile.new &&
+  mv /tmp/Caddyfile.new /etc/caddy/Caddyfile &&
+  chmod 644 /etc/caddy/Caddyfile && chown root:caddy /etc/caddy/Caddyfile &&
+  systemctl reload caddy'
+```
+
+## Key configuration details
+
+**Caddy** — the `/api/*` block needs `flush_interval -1`, or Server-Sent
+Events are buffered and live collaboration appears broken:
 
 ```caddyfile
-{
-	auto_https disable_redirects
-}
-
 :8077 {
-	encode gzip
-	header {
-		-X-Frame-Options "DENY"
-		-X-Content-Type-Options "nosniff"
-	}
 	handle /api/* {
 		reverse_proxy 127.0.0.1:8078 {
 			flush_interval -1
@@ -36,89 +87,66 @@ on another, and forwards API traffic to the local API port:
 	handle {
 		root * /var/roomcad/web
 		file_server
+		encode gzip
 	}
-}
-
-example.com:8443 {
-	tls internal
-	# … same handlers as above …
 }
 ```
 
-Key points:
+**nginx** — the same rule, one layer up:
 
-- `auto_https disable_redirects` stops Caddy from binding port 80 for
-  automatic redirects when another service owns it.
-- `flush_interval -1` disables response buffering so Server-Sent Events stream
-  immediately.
-- The API binds only to `127.0.0.1` — it is never exposed directly.
+```nginx
+location /api/watch/ {
+    proxy_pass http://127.0.0.1:8077;
+    proxy_set_header Connection "";
+    proxy_buffering off;          # required for SSE
+    proxy_cache off;
+    proxy_read_timeout 86400s;
+}
+```
 
-## The API service
-
-Run `server.py` under systemd so it starts on boot and restarts on failure:
+**systemd** — the `-` on `EnvironmentFile` means "start even if missing", so a
+lost password file disables logins rather than taking the service down:
 
 ```ini
-# /etc/systemd/system/roomcad.service
-[Unit]
-Description=RoomCAD save API
-After=network.target
-
 [Service]
 ExecStart=/usr/bin/python3 /var/roomcad/server.py
 WorkingDirectory=/var/roomcad
+EnvironmentFile=-/var/roomcad/roomcad.env
 Restart=always
-
-[Install]
-WantedBy=multi-user.target
 ```
+
+## HTTPS
 
 ```bash
-systemctl daemon-reload
-systemctl enable --now roomcad
+certbot certonly --webroot -w /var/minecraftai/web/site/public \
+  -d roomcad.91.99.176.243.nip.io --key-type ecdsa --agree-tos --non-interactive
 ```
 
-The script creates `rooms.db` and migrates any legacy `.rcad` files on first
-boot, so no manual database setup is required.
+`nip.io` resolves any `<ip>.nip.io` name to that IP, which gives a real
+certificate without owning a domain. Renewal is automatic via `certbot.timer`.
+Issue the certificate **before** `nginx -t`, since the HTTPS block references
+it. Caddy 2.6+ also serves HTTP/3 on the TLS port automatically — just allow
+UDP on it.
 
-## Deploying a change
+## Rebuilding from nothing
 
-For normal releases, run the checked-in deployment command from `server/`:
+1. Install Caddy, nginx, certbot and Python 3 (stdlib only — no pip).
+2. `mkdir -p /var/roomcad/web && cp server.py /var/roomcad/ && chmod 755 /var/roomcad/server.py`
+3. Restore the database: `sqlite3 /var/roomcad/rooms.db < rooms.db.sql`
+4. Copy `roomcad.service`, `Caddyfile` and `nginx-roomcad.conf` into place,
+   write `roomcad.env`, then `systemctl daemon-reload && systemctl enable --now roomcad`.
+5. Issue the certificate (above), `nginx -t`, `systemctl reload nginx`.
+
+`roomcad/server/rooms.db.sql` in the repo is a full dump — structure and
+content — so the VPS can be rebuilt from git plus that one file.
+
+## Backups
+
+The database is the only irreplaceable thing:
 
 ```bash
-./deploy.sh
+ssh root@host "sqlite3 /var/roomcad/rooms.db '.dump'" > rooms-$(date +%F).sql
 ```
 
-It uses `rsync --delete` for `/var/roomcad/web/`, so removed static modules do
-not remain on the VPS. It preserves the host-local database and password file,
-then installs the service and web-server configuration before restarting the
-services.
-
-For a manual web-only sync:
-
-```bash
-rsync -az --delete --exclude='bin' --exclude='photos' \
-  web/ root@<server>:/var/roomcad/web/
-ssh root@<server> 'chown -R root:root /var/roomcad/web &&
-  chmod -R u+rwX,go+rX /var/roomcad/web &&
-  find /var/roomcad/web -name "._*" -delete'
-```
-
-Backend change:
-
-```bash
-scp server.py root@<server>:/var/roomcad/server.py
-ssh root@<server> 'systemctl restart roomcad'
-```
-
-Caddyfile change:
-
-```bash
-scp Caddyfile root@<server>:/tmp/Caddyfile.new
-ssh root@<server> 'caddy validate --config /tmp/Caddyfile.new &&
-  mv /tmp/Caddyfile.new /etc/caddy/Caddyfile &&
-  chmod 644 /etc/caddy/Caddyfile && chown root:caddy /etc/caddy/Caddyfile &&
-  systemctl reload caddy'
-```
-
-> `scp` can upload files with mode `600`. The Caddyfile must be `644` and
-> owned by `root:caddy`, or Caddy's reload fails with "permission denied".
+Use `.dump` rather than copying `rooms.db`; in WAL mode the file alone may be
+missing recent commits.

@@ -1,24 +1,44 @@
-Welcome to the RoomCAD wiki.
+# RoomCAD wiki
 
-RoomCAD is a browser-based room planner: draw walls, place doors, windows,
-furniture and lights on a 2D plan, then walk through it in 3D. Rooms are
-stored on a server (SQLite), versioned, and can be edited by several people at
-the same time.
+RoomCAD is a browser-based room planner. Draw walls on a centimetre-accurate
+2D plan, add doors, windows, furniture and lights, then walk through the result
+in 3D with real physics and daylight. Rooms are saved on a server (SQLite),
+every save is a new version, and several people can edit the same design live.
+
+**New here?** → [Getting Started](Getting-Started) takes you from login to a
+saved, walkable room in about five minutes.
 
 ## Using RoomCAD
 
-- [Getting Started](Getting-Started) — first steps: login, create and save a room.
-- [2D Editor Guide](2D-Editor-Guide) — walls, doors, windows, furniture and lights.
-- [3D Walkthrough](3D-Walkthrough) — movement, physics and real solar lighting.
+| Page | Read it when you want to |
+| --- | --- |
+| [Getting Started](Getting-Started) | build and save your first room |
+| [2D Editor Guide](2D-Editor-Guide) | know every tool, snap and shortcut |
+| [3D Walkthrough](3D-Walkthrough) | move around, set the time of day, toggle lights |
+| [Live Collaboration](Live-Collaboration) | edit the same design with someone else |
 
-## Running and operating
+## Running it
 
-- [Hosting and Deployment](Hosting-and-Deployment) — Caddy, the Python API service, HTTPS and the deploy workflow.
-- [Server API and Storage](Server-API-and-Storage) — SQLite schema, WAL mode and the HTTP endpoints.
-- [Live Collaboration](Live-Collaboration) — how real-time multi-user editing works.
-- [File Format](File-Format) — the `.rcad` JSON document format.
+| Page | Read it when you want to |
+| --- | --- |
+| [Hosting and Deployment](Hosting-and-Deployment) | deploy, or rebuild the server from scratch |
+| [Server API and Storage](Server-API-and-Storage) | call the API or understand the database |
+| [File Format](File-Format) | read, write or generate `.rcad` files |
 
-## Developing
+## Working on it
 
-- [Architecture and Development](Architecture-and-Development) — tech stack, project layout and design decisions.
-- [Troubleshooting](Troubleshooting) — common problems and fixes.
+| Page | Read it when you want to |
+| --- | --- |
+| [Architecture and Development](Architecture-and-Development) | find your way around the code |
+| [Troubleshooting](Troubleshooting) | fix something that is behaving oddly |
+
+## Run it locally in 30 seconds
+
+```bash
+git clone https://github.com/Pummelchen/RoomCAD.git && cd RoomCAD
+ROOMCAD_DB_PATH=/tmp/roomcad.db ROOMCAD_PASSWORD=letmein \
+  python3 roomcad/server/server.py &
+cd roomcad/web && ./serve.sh
+```
+
+Open <http://localhost:8080> and log in with `letmein`.

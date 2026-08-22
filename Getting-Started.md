@@ -1,38 +1,69 @@
 # Getting Started
 
-RoomCAD runs in the browser — there is nothing to install.
+Nothing to install — RoomCAD runs in the browser. This page builds one real
+room from scratch, then saves it.
 
-## 1. Open the site and log in
+## 1. Log in
 
-Open the deployed address. The site is protected by a single shared password;
-enter it once and a cookie keeps you logged in on that browser.
+Open the site and enter the shared password. A cookie keeps you logged in on
+that browser, so you only do this once.
 
-## 2. Your first room
+The password identifies the **project**. A browser opening RoomCAD for the
+first time lands on the project's most recent saved design; after that it
+always comes back to the exact design and version you last worked on.
 
-A new workspace opens with the **7-room demo**: a furnished layout with a
-bathroom and two stair flights. Keep editing it, or start fresh with
-**＋ New Room**.
+## 2. What you see
 
-## 3. Build
+```
+┌──────────────────────────────────────────────────────────┐
+│  2D Plan │ 3D Walk │ grid │ tools │  New · Save · Open   │  toolbar
+├──────────┬───────────────────────────────┬───────────────┤
+│ My Rooms │                               │  Inspector    │
+│ Build    │        the plan               │  (whatever is │
+│ Furniture│                               │   selected)   │
+└──────────┴───────────────────────────────┴───────────────┘
+```
 
-- Pick **Wall**, **Door**, **Window**, **Light** or furniture from the left
-  sidebar, then click or drag on the plan.
-- **Select** (`V`) to click and drag anything; `R` rotates furniture.
-- Switch to **3D Walk** (`⌘2`) to walk around the result.
+Both dividers are draggable, and RoomCAD remembers the widths.
+
+## 3. Worked example: a 4 × 3 m bedroom
+
+Start from **＋ New Room**, then:
+
+| # | Do this | Result |
+| --- | --- | --- |
+| 1 | In the inspector set **Width 400**, **Length 300** | a 4 × 3 m shell |
+| 2 | Toolbar → **5 cm** grid | comfortable snapping |
+| 3 | Press `D`, click the bottom wall | a door, 90 cm wide |
+| 4 | Drag the door sideways | chips show the gap to each wall end |
+| 5 | Press `G`, click the top wall | a window at 90 cm sill height |
+| 6 | Sidebar → **Bed**, click near a corner | green = it fits, red = it clashes |
+| 7 | Press `R` | the bed turns 90° |
+| 8 | Sidebar → **Light** → **60 W Bulb**, click the middle | a ceiling bulb |
+| 9 | Press `⌘2` | walk it in 3D |
+| 10 | Press `L` in the 3D view | daylight off — see the bulb work |
+
+Anything went wrong? `⌘Z` undoes, `⇧⌘Z` redoes.
 
 ## 4. Save
 
-Click **💾 Save**. Rooms are stored on the server as `ternak_room1`,
-`ternak_room2`, … — every save creates a new **version**, so earlier states
-are never lost. The **My Rooms** list (left) and the **Open…** dialog show
-every saved room; open one to keep editing it.
+Click **💾 Save**. The room is stored on the server as `ternak_room1`,
+`ternak_room2`, … and **every save creates a new version** — nothing is ever
+overwritten. The status bar confirms `Saved as ternak_room3 · v7`.
+
+To go back in time, open **📂 Open…**, pick a room, then choose a version from
+the list.
+
+`⬇️ Export` downloads the same design as a `.rcad` file you can keep or
+re-import later.
 
 ## 5. Work together
 
-Open the same room from two browsers and edit — changes sync to everyone
-automatically. See [Live Collaboration](Live-Collaboration).
+If someone else is in the project, a green **Join Live** button appears. See
+[Live Collaboration](Live-Collaboration) — it is deliberate, not automatic.
 
-## Next
+## Where next
 
-- [2D Editor Guide](2D-Editor-Guide)
-- [3D Walkthrough](3D-Walkthrough)
+- [2D Editor Guide](2D-Editor-Guide) — every tool, including **Measure**,
+  **Public** areas and the automatic floor layout.
+- [3D Walkthrough](3D-Walkthrough) — physics, sun position and floors.

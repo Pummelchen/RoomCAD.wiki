@@ -1,13 +1,18 @@
 ## RoomCAD
 
+**Using it**
 - [Home](Home)
 - [Getting Started](Getting-Started)
 - [2D Editor Guide](2D-Editor-Guide)
 - [3D Walkthrough](3D-Walkthrough)
+- [Live Collaboration](Live-Collaboration)
+
+**Running it**
 - [Hosting and Deployment](Hosting-and-Deployment)
 - [Server API and Storage](Server-API-and-Storage)
-- [Live Collaboration](Live-Collaboration)
 - [File Format](File-Format)
+
+**Working on it**
 - [Architecture and Development](Architecture-and-Development)
 - [Troubleshooting](Troubleshooting)
 

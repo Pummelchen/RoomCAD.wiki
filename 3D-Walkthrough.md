@@ -1,50 +1,69 @@
 # 3D Walkthrough
 
-The 3D view is a first-person walkthrough of the plan, with real physics and
-daylight.
+Press `⌘2` (or **3D Walk**) to step inside the plan. It is a first-person
+walkthrough with real physics and real daylight.
 
 ## Movement
 
 | Action | Control |
 | --- | --- |
-| Walk forward / back | `W` / `S` (or arrows) |
-| Strafe | `A` / `D` |
-| Look around | click (toggle free-look), then move the mouse |
-| Jump / double-jump | `Space` |
-| Crouch / stand | `C` / `Space` while crouched |
+| Walk / strafe | `W` `A` `S` `D`, or the arrow keys |
+| Look around | click once to capture the mouse, click again to release |
+| Jump / double-jump | `Space`, `Space` again in mid-air |
+| Crouch / stand | `C` |
+| Toggle daylight | `L` |
+| Open / close a door | right-click it |
+| Paintball | `P` |
 
 ## Physics
 
-Movement uses the [Rapier](https://rapier.rs) engine. You can jump onto beds,
-tables and chairs (double-jump for taller items), crouch, and closed doors
-block the way. Ceilings and door headers are solid, so you cannot jump through
-the roof or over a door.
+Movement runs on [Rapier](https://rapier.rs). You are a capsule 1.5 m tall
+(0.9 m crouched). You can climb onto beds, sofas and tables — double-jump for
+the taller pieces. Closed doors, ceilings and door headers are solid, so you
+cannot slip through the roof or vault a doorway.
 
-## Doors
+## Light and time of day
 
-Right-click a door to toggle it: an open door closes; a closed door opens to
-the opposite side. The door plays a wooden sound each time it moves.
+Two lighting modes, toggled with `L`:
 
-## Lighting and sun
+- **Daylight** (default) — sun, sky and image-based reflections. Placed lights
+  are ignored, as they would be in a bright room.
+- **Placed lights only** — the sun is off and your bulbs and panels do the
+  work. This is the mode to check whether a room is actually lit.
 
-The scene uses PBR materials, real shadow mapping, image-based lighting,
-screen-space ambient occlusion and bloom. The **sun is computed for Singapore**
-and starts at 15:00 (3 pm); it advances in real time, so shadows shift if you
-leave the room open for hours.
+The sun is a real solar position for **Singapore**, driven by the
+**Time of day** control in the inspector (0–24 h, default 15:00). It does not
+move on its own — you set the hour, and the sky, shadow direction and colour
+follow it through day, twilight and night.
 
-## Floor selector
+> **Worked example — does this bedroom need a second lamp?**
+> Set the time to `23`, press `L` for placed-lights-only, and walk the room.
+> Anything you cannot see is genuinely unlit.
 
-The inspector (right sidebar) has **Outside floor ▲/▼**. It raises or lowers
-the room so you can simulate any floor (1 = ground floor, default 2).
+A room is a **sealed solid**: walls bite into the floor, the ceiling and each
+other, so light escapes only through doors and windows. If you ever see light
+outlining a wall edge, that is a bug — see [Troubleshooting](Troubleshooting).
+
+## Floors
+
+The inspector has **Outside floor ▲ / ▼**. It lifts the whole room (and its
+physics) by 3 m per floor, so you can preview the same design on the ground
+floor or the fifth. `1` is the ground floor; the default is `2`.
 
 ## Outside the windows
 
-Windows are transparent. RoomCAD deliberately ships with no built-in exterior
-city, terrain, road or sidewalk generator, so a future city library can be
-added independently. The editable 2D canvas is never rendered outside the
-real building envelope.
+Windows are transparent and RoomCAD deliberately ships **no** built-in city,
+terrain or road generator, so an exterior can be integrated later without
+touching the room renderer. The 3D view always builds the real wall envelope,
+never the larger 2D drawing canvas.
+
+## Performance
+
+The renderer is Three.js **WebGPU** with SSAO and bloom. If the FPS counter
+(top-left) is low, reduce the number of ceiling lights — each one that casts
+shadows costs a full cube shadow map, and only the first 16 get one.
 
 ## Easter egg
 
-Press `P` to pick up a paintball gun; click to shoot (bullets cast shadows and
-leave splats). `P` again removes everything.
+`P` picks up a paintball marker. Click to fire; splats stick to whatever they
+hit. `P` again puts it away and clears the mess.
