@@ -82,16 +82,25 @@ boot, so no manual database setup is required.
 
 ## Deploying a change
 
-Web files:
+For normal releases, run the checked-in deployment command from `server/`:
 
 ```bash
-tar czf roomcad-web.tar.gz index.html styles.css app.js plan.js store.js \
-  editor2d.js walk3d.js audio.js login.js lib
-scp roomcad-web.tar.gz root@<server>:/tmp/
-ssh root@<server> '
-  cd /var/roomcad/web && tar xzf /tmp/roomcad-web.tar.gz &&
-  chown -R root:root . && chmod -R u+rwX,go+rX . &&
-  find . -name "._*" -delete && rm /tmp/roomcad-web.tar.gz'
+./deploy.sh
+```
+
+It uses `rsync --delete` for `/var/roomcad/web/`, so removed static modules do
+not remain on the VPS. It preserves the host-local database and password file,
+then installs the service and web-server configuration before restarting the
+services.
+
+For a manual web-only sync:
+
+```bash
+rsync -az --delete --exclude='bin' --exclude='photos' \
+  web/ root@<server>:/var/roomcad/web/
+ssh root@<server> 'chown -R root:root /var/roomcad/web &&
+  chmod -R u+rwX,go+rX /var/roomcad/web &&
+  find /var/roomcad/web -name "._*" -delete'
 ```
 
 Backend change:
