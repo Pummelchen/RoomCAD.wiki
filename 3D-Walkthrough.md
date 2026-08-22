@@ -52,10 +52,29 @@ floor or the fifth. `1` is the ground floor; the default is `2`.
 
 ## Outside the windows
 
-Windows are transparent and RoomCAD deliberately ships **no** built-in city,
-terrain or road generator, so an exterior can be integrated later without
-touching the room renderer. The 3D view always builds the real wall envelope,
-never the larger 2D drawing canvas.
+Your room stands in a **city**. Look out of a window and you get streets,
+pavements, kerbs, zebra crossings, street trees, moving traffic and blocks of
+flats fading into the haze — enough context to judge whether a room actually
+feels the size you think it does.
+
+It is deliberately stylised, not photoreal: flat colours, simple shapes, no
+texture work. The goal is a believable sense of scale and place, not a render.
+
+- **Your building is real.** Above the ground floor the city puts a tower of
+  the right height under your room, so it never floats. The plot itself is
+  never paved over.
+- **It comes on at night.** Windows across the street light up, street lamps
+  glow and cars run with headlights, all following the same **Time of day**
+  setting as the sun.
+- **It is the same city every time.** The layout is seeded from the room's id,
+  so reopening a design gives you the neighbourhood you remember — and a
+  different design gets a different one.
+- **It is scenery only.** No colliders, no lights of its own, and it never
+  casts into the room's shadow maps, so it costs almost nothing and cannot
+  change how your room is lit.
+
+The 3D view always builds the real wall envelope, never the larger 2D drawing
+canvas, so the grey editing area never turns into concrete outside a window.
 
 ## Performance
 

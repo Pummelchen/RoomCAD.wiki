@@ -29,7 +29,8 @@ has no UI and no side effects, which is why it can be unit-tested directly.
 | `plan.js` | ~1100 | room model, grid and snapping, wall/opening geometry, wall joins, auto-layout, the JSON format |
 | `store.js` | ~880 | editing state, tools, undo/redo, drag transactions, applying remote rooms |
 | `editor2d.js` | ~1270 | 2D canvas: drawing, hit-testing, zoom/pan/rotate, context menu |
-| `walk3d.js` | ~1680 | Three.js scene, sealed wall solids, sun model, Rapier player, paintball |
+| `walk3d.js` | ~1690 | Three.js scene, sealed wall solids, sun model, Rapier player, paintball |
+| `city.js` | ~630 | the stylised city: blocks, roads, traffic, street furniture |
 | `app.js` | ~1200 | toolbar/inspector/keyboard wiring, every `/api/*` call, live collaboration |
 | `audio.js` | 70 | procedural Web Audio sounds |
 | `login.js` | 55 | password gate |
@@ -46,8 +47,14 @@ has no UI and no side effects, which is why it can be unit-tested directly.
   stacked boxes and no hairline seams — see *Invariants* below.
 - **The 3D view builds the wall envelope**, never the larger 2D drawing
   canvas, so the editable area never appears as concrete outside a window.
-- **No bundled exterior.** No city, terrain or road generator, so one can be
-  integrated later without coupling it to the room renderer.
+- **The city is a separate module.** `city.js` is handed a building envelope
+  and a seed and knows nothing about the room model, the store or the editor.
+  walk3d owns the integration. That keeps the room renderer free of scenery
+  concerns and means the city can be replaced wholesale.
+- **The city is scenery, not simulation.** Everything is instanced (roughly a
+  dozen draw calls for the whole neighbourhood), nothing casts into the room's
+  shadow maps, and it has no colliders. It is also cached: ordinary editing
+  never regenerates it, and `disposeScene()` deliberately steps around it.
 - **SQLite + WAL + versioning.** Every save is an insert; nothing is
   overwritten.
 - **SSE, not WebSockets.** Room updates only travel one way, so a plain event
@@ -70,6 +77,9 @@ light leaking through a closed room.
   wall) at a join, or the corner keeps a full-height notch of open air.
 - **Only true wall ends are extended** — never a doorway edge, or the opening
   would narrow; never a free-standing end, or a drawn wall would measure long.
+- **The city pavement tops out at the room's floor level and leaves the plot
+  clear.** Anything above that datum inside the footprint appears *inside* a
+  ground-floor room.
 
 ## Tests
 
