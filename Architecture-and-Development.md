@@ -33,6 +33,9 @@ framework. The server side is a small Python script.
   a ceiling and door headers are solid; furniture tops are climbable.
 - **Procedural city + solar sun** — the outside world and daylight are
   generated at runtime (no asset files), and the sun follows Singapore time.
+  The 3D building uses its real wall envelope, rather than the larger 2D
+  editing canvas; a pedestrian path, road ring, crossings and city-street
+  links begin directly outside that envelope.
 - **SQLite + WAL + versioning** — every save is a new version so nothing is
   overwritten; WAL lets concurrent readers and the writer coexist.
 - **SSE for live updates** — a lightweight push channel, simpler than

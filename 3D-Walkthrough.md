@@ -41,7 +41,10 @@ the city so you can simulate any floor (1 = ground floor, default 2).
 
 Windows are transparent and show a procedural city — roads, intersections,
 sidewalks and office buildings with lit windows and shop fronts on the ground
-floor.
+floor. The editable 2D canvas is never rendered outside the building: a
+2.4-metre pedestrian path begins directly at the real wall envelope, followed
+by a continuous road ring. Zebra crossings and streets on all four sides join
+that ring to the surrounding city grid.
 
 ## Easter egg
 
