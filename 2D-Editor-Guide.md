@@ -100,18 +100,42 @@ the current zoom is left out rather than crowded — zoom in and it appears.
 
 ## Automatic floor layout
 
-In the inspector, set **rooms** (how many) and **target m² each**, optionally
-tick windows, then **Generate**:
+Set **rooms** (how many) and **m² per room** (how big), then **Generate**. The
+generator fills the free space — everything except floor you marked public —
+with rooms as close to that size as the geometry allows, and carves the walk
+paths they need to be reachable.
 
 ```
-Public areas ──► kept as-is
-Everything else ──► split into N rooms by recursive cuts
-                    + one door per room
-                    + one window per room (outside-facing walls only)
+floor you marked public   ──►  never built over
+everything else           ──►  rooms at the size you asked for
+                               + corridors, so every room has a door
+                               + whatever is left over, as public floor
 ```
 
-**Redesign** produces a different but equally balanced variant. Each run is a
-single undo step, so `⌘Z` takes you back to the previous design.
+**The target size is what decides the plan.** Ask for six rooms of 8 m² in a
+large space and you get six 8 m² rooms and a generous hall; ask for six of 20 m²
+in the same space and the corridor shrinks to its minimum and the rooms take
+everything else. The status bar tells you what you actually got, and says so
+plainly when the space cannot give you what you asked for:
+
+> `6 rooms · 13.6 m² each (asked 14.0 — that is the closest the space allows) · 58.2 m² walk paths`
+
+**Redesign** is a real alternative, not a reshuffle. The generator scores every
+arrangement it tries — how close the rooms land to the target, whether any is
+corridor-shaped, how much floor went to circulation — and keeps all the plans
+that came out near the best. Redesign hands you a different one of those. Same
+quality, different shape.
+
+Every run is a single undo step, so `⌘Z` takes you back to the previous design.
+
+### What it guarantees
+
+- Rooms tile the space without overlapping, and none escapes the outline.
+- No room is narrower than 1.6 m — no unusable slivers.
+- **Every room has a door onto circulation.** A generated plan with an
+  unreachable room is not a plan.
+- The same room and seed always give the same layout, so a design you reopen is
+  the one you left.
 
 ## View
 
