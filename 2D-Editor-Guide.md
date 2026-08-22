@@ -29,6 +29,20 @@ live length while you drag.
 
 ## Walls
 
+**Walls start on the building.** A wall begun out in the empty grid would join
+nothing and enclose nothing, so the Wall tool will not start one there. Out
+past the building, hold and drag to move the view instead; a plain click drops
+back to **Select**, which is nearly always what was meant. The green snap dot
+only appears where a wall can actually begin. The first wall of an empty plan
+can start anywhere, since there is nothing yet to be part of.
+
+**Overlaps are shown, not prevented.** Where two walls running the same way lie
+on top of each other — one drawn twice, or dragged onto its neighbour — the
+stretch they share is painted **yellow**. Nothing is blocked or moved for you;
+the mark just makes a mistake that is otherwise invisible, one wall hidden
+exactly under another, obvious enough to fix. Walls meeting at a corner or
+crossing at a right angle are junctions, not overlaps, and are never marked.
+
 Axis-aligned only. Select a wall and it grows a **red dot at each end** — drag
 one to make that end longer or shorter. Drag the middle to move the whole wall.
 Walls shorter than 30 cm are discarded.
@@ -101,6 +115,14 @@ the drawing needs. Select one to edit its text and cap height in the inspector,
 A label turns with the plan so it stays on whatever it names, but it is flipped
 upright whenever the rotation would otherwise leave it upside down — the same
 convention a drafting program uses.
+
+## Measuring
+
+**Measure** (`M`) drags a line between any two points and reads the distance in
+centimetres. The line stays while you look at it and disappears as soon as you
+do something else — pick another tool, select something, draw something. A
+measurement answers the question you just asked, so it does not hang around
+over the next one.
 
 ## Room areas
 
