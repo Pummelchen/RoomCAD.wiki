@@ -108,6 +108,21 @@ values are clamped to their legal ranges, orphaned openings are removed and
 furniture is pulled back inside the canvas. A document that survives this is
 guaranteed to be renderable.
 
+## Exporting a drawing instead
+
+`⬇️ Export → Drawing (.svg)` writes the plan as a vector drawing rather than a
+RoomCAD document: white ground, solid walls with the openings cut out, door
+swing arcs, furniture outlines, room areas, dimension lines and a title block.
+
+It is drawn for paper. The page is sized in millimetres and the scale is
+chosen from the architectural ladder (1:20, 1:25, 1:50, 1:100, 1:200, 1:500) —
+the closest one that fits an A4 sheet either way up — and printed in the title
+block, so the drawing measures correctly with a scale rule. There are no
+external references, so the file stands alone in any program that reads SVG.
+
+An `.svg` is a picture of the plan and cannot be opened back into RoomCAD.
+Keep the `.rcad` for that.
+
 ## Generating one yourself
 
 The model is a plain ES module with no dependencies, so scripting it is easy:

@@ -17,6 +17,7 @@ top of the plan is **north (0°)**. All measurements are centimetres.
 | Light | sidebar | 60 W bulb or 200 W office panel, mounted on the ceiling |
 | Public | sidebar | drag a rectangle to mark shared floor space |
 | Label | sidebar / `T` | click to drop text anywhere on the plan |
+| Rooms | sidebar / `Y` | drag a box over rooms, then even out their sizes |
 
 ## Grid and snapping
 
@@ -137,6 +138,28 @@ rooms into one — a door is still a wall as far as measuring goes. Circulation
 is skipped, since a corridor is already labelled PUBLIC and shows its size in
 the inspector. If a room is too small to hold the caption at the current zoom,
 it is left out rather than drawn as a smudge — zoom in and it appears.
+
+## Evening out rooms
+
+Walls drawn by eye rarely land on the grid, and a row of rooms that should be
+equal ends up 235 / 375 / 290 cm. The **Rooms** tool (`Y`) fixes that: drag a
+box across the row, and every room whose floor is mostly inside is picked up
+and shaded. The inspector lists what you selected, tells you what each room
+would become, and only then offers **Make all the same size**.
+
+Only the walls *between* the rooms move. The outside of the row stays exactly
+where it is, so the building keeps its overall size and nothing beyond the
+selection shifts. Doors on the walls that move go with them.
+
+It refuses rather than guessing, and says why:
+
+- fewer than two rooms selected;
+- rooms that are not a single row — they have to sit side by side, in a line,
+  with no gap between them (a column works just as well as a row);
+- rooms already the same size;
+- a grid too coarse to split the row evenly. Two rooms across 398 cm need
+  199 cm each, which does not exist on the 5 cm grid — switch to 1 cm and it
+  will work.
 
 ## Dimensions
 
