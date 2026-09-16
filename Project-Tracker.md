@@ -235,6 +235,7 @@ reason to hold the code back.
   | A root-owned directory would have broken it | Confirmed first, by accident: with the directory left root-owned the app died on `PRAGMA journal_mode=WAL` — `unable to open database file`. `deploy.sh`'s `install -d -o roomcadapp /var/roomcad` is what prevents exactly this |
   | `rsync --delete` has nothing to destroy | The live `web/` and the repo's `web/` hold the same 25 files — no strays on either side |
   | The ownership chain | `roomcad-caddy` runs as `roomcadweb`, and its Caddyfile is `root:roomcadweb 640`; the master Caddy reads `caddy:caddy 644` |
+  | The new same-origin check, against production's OWN header shapes | `443` no port either side → 200; the legacy `:8443` link, where `header_up Host {host}` forwards the port verbatim → 200; an `:8443` origin with the port stripped out of `Host` → 403; a cross-site origin → 403; **no `Origin` at all** (curl, scripts) → 200 |
 
   Production was untouched throughout: still `active`, still `root:root`, no
   `roomcadapp` account created, still serving `10.4`, site `200`.
