@@ -222,13 +222,22 @@ Not bugs; recorded so they are not "fixed" by accident.
 Two things cannot be finished from inside the repository, and neither is a
 reason to hold the code back.
 
-- **The deploy.** `main` is `10.7`; production still serves `10.4`. Deploying is
-  a change to a live site, and this is the first deploy to run the hardened
-  unit — `deploy.sh` creates the `roomcadapp` account and `chown`s `rooms.db`,
-  its `-wal`/`-shm` sidecars and the legacy `.rcad` directory, because the API no
-  longer runs as root. `deploy.sh` validates the candidate Caddyfile with the
-  VPS's own Caddy and refuses to report success until the site answers, but the
-  decision to run it is not one to take unattended.
+- **The deploy.** `main` is `10.7`; production still serves `10.4`, as root and
+  unsandboxed (the hardened unit has never been installed). Deploying is a change
+  to a live site, so the decision is not one to take unattended — but the path is
+  now **rehearsed**, not assumed:
+
+  | Checked | Result |
+  | --- | --- |
+  | The hardened unit actually runs | Started under the full sandbox as an unprivileged user, against a **copy** of the live database: `systemctl is-active` → active |
+  | It can read the real data | `401` unauthenticated → login → `/api/rooms` returned the live rooms (AB_Test, AB1, Maria1) |
+  | It can write through `ReadWritePaths` | `POST /api/save` → `200`, and SQLite created/updated its WAL beside the database |
+  | A root-owned directory would have broken it | Confirmed first, by accident: with the directory left root-owned the app died on `PRAGMA journal_mode=WAL` — `unable to open database file`. `deploy.sh`'s `install -d -o roomcadapp /var/roomcad` is what prevents exactly this |
+  | `rsync --delete` has nothing to destroy | The live `web/` and the repo's `web/` hold the same 25 files — no strays on either side |
+  | The ownership chain | `roomcad-caddy` runs as `roomcadweb`, and its Caddyfile is `root:roomcadweb 640`; the master Caddy reads `caddy:caddy 644` |
+
+  Production was untouched throughout: still `active`, still `root:root`, no
+  `roomcadapp` account created, still serving `10.4`, site `200`.
 - **Eyes on the 3D.** The light-pool and shadow-bias fixes were verified by
   lifting the real methods and driving them with fakes, and by resolving every
   `shadow.bias` in `walk3d.js`. **Nothing in this repository renders the scene** —
