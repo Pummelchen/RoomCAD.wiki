@@ -20,14 +20,15 @@ bumps it; there are no tags and no releases yet.
 | --- | --- |
 | Visible version | `10.7` |
 | Gate | `./tests/run.sh` (full suite, ~12–15 min) + CI on push/PR |
-| Production | <https://roomcad.91.99.176.243.nip.io/> — deployed from `main` by `roomcad/server/deploy.sh` |
+| Production | <https://roomcad.91.99.176.243.nip.io/> — **`10.7` deployed** from `main` (`2a76116`) by `roomcad/server/deploy.sh` |
 | Open bugs | **0** — B5 (a bus driving off the grid) was found and fixed during this pass |
 | Open tasks | **0** — T1–T11 are all done |
 
-**Production note:** the code is ready; the deployment is not done. Production
-serves `10.4` while `main` is `10.7`, and the deploy is the first one to run the
-hardened unit (it creates the `roomcadapp` account and `chown`s the database and
-its WAL sidecars). See **Waiting on a human** at the end.
+**Production note:** deployed on 2026-09-16 — `10.7` is live, and the API now runs
+as the unprivileged `roomcadapp` inside the sandbox (5.3 MEDIUM, from 9.4 UNSAFE as
+root). The database was backed up to `/var/roomcad/backups/predeploy-10.7-*.db`
+(35 rows) immediately before, and verified intact after. Only the WebGPU visual
+check is still outstanding — see **Waiting on a human**.
 
 ---
 
@@ -219,31 +220,33 @@ Not bugs; recorded so they are not "fixed" by accident.
 
 ## Waiting on a human
 
-Two things cannot be finished from inside the repository, and neither is a
-reason to hold the code back.
+One thing, and it is not a code change.
 
-- **The deploy.** `main` is `10.7`; production still serves `10.4`, as root and
-  unsandboxed (the hardened unit has never been installed). Deploying is a change
-  to a live site, so the decision is not one to take unattended — but the path is
-  now **rehearsed**, not assumed:
+**Eyes on the 3D, in a WebGPU browser.** The light-pool and shadow-bias fixes were
+verified by lifting the real methods and driving them with fakes, and by resolving
+every `shadow.bias` in `walk3d.js`. **Nothing in this repository renders the
+scene** — `Walk3D` needs WebGPU and cannot be instantiated headlessly, and
+`tests/boot.test.mjs` deliberately stops at the module graph. So the rendered
+result of B1 and B2 is unverified: in particular, if the normal bias derived for
+the street lamp's 512² map is wrong for its reach, the symptom would be shadow
+acne on lit street surfaces at night.
 
-  | Checked | Result |
-  | --- | --- |
-  | The hardened unit actually runs | Started under the full sandbox as an unprivileged user, against a **copy** of the live database: `systemctl is-active` → active |
-  | It can read the real data | `401` unauthenticated → login → `/api/rooms` returned the live rooms (AB_Test, AB1, Maria1) |
-  | It can write through `ReadWritePaths` | `POST /api/save` → `200`, and SQLite created/updated its WAL beside the database |
-  | A root-owned directory would have broken it | Confirmed first, by accident: with the directory left root-owned the app died on `PRAGMA journal_mode=WAL` — `unable to open database file`. `deploy.sh`'s `install -d -o roomcadapp /var/roomcad` is what prevents exactly this |
-  | `rsync --delete` has nothing to destroy | The live `web/` and the repo's `web/` hold the same 25 files — no strays on either side |
-  | The ownership chain | `roomcad-caddy` runs as `roomcadweb`, and its Caddyfile is `root:roomcadweb 640`; the master Caddy reads `caddy:caddy 644` |
-  | The new same-origin check, against production's OWN header shapes | `443` no port either side → 200; the legacy `:8443` link, where `header_up Host {host}` forwards the port verbatim → 200; an `:8443` origin with the port stripped out of `Host` → 403; a cross-site origin → 403; **no `Origin` at all** (curl, scripts) → 200 |
+---
 
-  Production was untouched throughout: still `active`, still `root:root`, no
-  `roomcadapp` account created, still serving `10.4`, site `200`.
-- **Eyes on the 3D.** The light-pool and shadow-bias fixes were verified by
-  lifting the real methods and driving them with fakes, and by resolving every
-  `shadow.bias` in `walk3d.js`. **Nothing in this repository renders the scene** —
-  `Walk3D` needs WebGPU and cannot be instantiated headlessly, and
-  `tests/boot.test.mjs` deliberately stops at the module graph. So the rendered
-  result of B1 and B2 is unverified: in particular, if the normal bias derived
-  for the street lamp's 512² map is wrong for its reach, the symptom would be
-  shadow acne on lit street surfaces at night. That needs a WebGPU browser.
+## Deployed 2026-09-16
+
+`10.7` is live. The deploy was the first to run the hardened unit, so it was
+rehearsed first (above) and backed up immediately before:
+
+- **Backup:** `sqlite3 .backup` of the live database to
+  `/var/roomcad/backups/predeploy-10.7-20260916-230142.db` — a consistent copy,
+  not a `cp`, because most of the data was still only in the `-wal` file. 35 rows
+  before, 35 after.
+- **Verified after the deploy:** `version.js` serves `10.7`; the unit runs as
+  `User=roomcadapp` with `ProtectSystem=strict` and `ReadWritePaths=/var/roomcad`
+  (5.3 MEDIUM, from 9.4 UNSAFE as root); `/var/roomcad` **itself** and all three
+  database files are `roomcadapp`-owned; no errors in the journal; `GET /` 200 and
+  `GET /api/rooms` 401 unauthenticated; the legacy `:8443` links still answer 200;
+  and a real login through the public URL returned the room list. An authenticated
+  `GET /api/watch/<name>` opens with `200` and `text/event-stream`, so the new
+  stream caps do not block a legitimate watcher.
