@@ -38,6 +38,14 @@ Both arrive over the same Server-Sent Events stream, `GET /api/watch/<name>`.
 A new watcher gets the saved room immediately, then the current unsaved draft
 if there is one — so you join mid-edit already in sync.
 
+A stream is not free: it holds a thread, a socket and a queue for as long as it
+is open, so the number of them is capped. `MAX_WATCHERS_TOTAL` (256) protects
+the process; `MAX_WATCHERS_PER_SESSION` (16) stops one person opening streams in
+a loop and starving everyone else — sixteen is one per tab with room for the
+reconnects a dropped connection makes. Past either cap the server answers `503`
+with the usual `{"error": ...}` envelope, **before** any event-stream headers go
+out, and registers nothing, so a refused stream cannot take a slot with it.
+
 ## Rules that keep it safe
 
 - **You must save first.** Joining with unsaved local edits is refused

@@ -27,11 +27,11 @@ no UI and no side effects, which is why it can be unit-tested directly.
 
 | File | Lines | Responsibility |
 | --- | --- | --- |
-| `plan.js` | ~3750 | room model, grid and snapping, wall/opening geometry, wall joins, room detection, auto-layout, the `.rcad` format |
+| `plan.js` | ~3715 | room model, grid and snapping, wall/opening geometry, wall joins, room detection, auto-layout, the `.rcad` format |
 | `store.js` | ~1470 | editing state, tools, selection, undo/redo, drag transactions, applying remote rooms |
-| `editor2d.js` | ~2130 | 2D canvas: drawing, hit-testing, zoom/pan/rotate, context menu |
-| `walk3d.js` | ~2850 | Three.js scene, sealed wall solids, sun model, Rapier player, paintball |
-| `city.js` | ~5200 | the stylised city: blocks, roads, traffic, parking, signals, weather |
+| `editor2d.js` | ~2126 | 2D canvas: drawing, hit-testing, zoom/pan/rotate, context menu |
+| `walk3d.js` | ~2843 | Three.js scene, sealed wall solids, sun model, Rapier player, paintball |
+| `city.js` | ~5300 | the stylised city: blocks, roads, traffic, parking, signals, weather |
 | `app.js` | ~1820 | toolbar/inspector/keyboard wiring, every `/api/*` call, live collaboration |
 | `svg.js` | 239 | the plan as a measured vector drawing |
 | `audio.js` | 70 | procedural Web Audio sounds |
@@ -151,6 +151,36 @@ a rename can fail a test without any behaviour changing, so read the assertion
 before "fixing" it. `Walk3D` and `app.js` cannot be imported at all (WebGPU, and
 the bare `three` specifier); their tests lift the real functions out of the source
 with `new Function` and run them against fakes.
+
+Three of them are worth knowing about by name, because they check things the
+others structurally cannot:
+
+- **`boot.test.mjs`** is a **boot contract**. It walks the app's real import graph
+  from both entry modules, resolves every specifier through the import map in
+  `index.html`, checks that every element id the code looks up exists in the page,
+  and refuses a module nothing loads. Those failures leave every other test green
+  and the site a blank page. It uses no browser and no dependencies, deliberately:
+  this repository has no `package.json` and a headless browser would change that.
+  It proves the graph and the DOM contract — **not** that anything renders.
+- **`login.test.mjs`** loads the password gate for real, in a fresh **copy** of the
+  file per scenario. A fresh query string is *not* enough: an already-evaluated
+  module is returned as-is, so every scenario would silently share the first one's
+  session-probe result.
+- **`city-turns.test.mjs`** covers the traffic's junction decisions: that a
+  recorded decision names a junction by road AND direction, that overriding a
+  decision drops the record, and that a vehicle at the outermost junction is always
+  told to turn. A bus that was told otherwise drove 13 m off the edge of the city.
+- **`app-internals.test.mjs`** covers the HTML escaping boundary — `esc()` itself,
+  plus a source contract that every user-controlled value interpolated into a
+  template goes through it. It is the only thing between a room name (or a
+  teammate's edit arriving over the live channel) and the `innerHTML` it lands in.
+
+**Anything that drives the traffic must seed it.** `city.js` uses real
+`Math.random()` for driving in production on purpose — no two reloads move
+identically — which makes an unseeded fuzz a coin toss that fails on a busy
+machine. `city-fuzz`, `city-physics` and `city-turns` each call
+`setTransportRandom()` with their own generator first; seed any new drive the same
+way. The app never calls it, so production stays unrepeatable.
 
 ## Local development
 

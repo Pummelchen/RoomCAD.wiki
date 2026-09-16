@@ -208,6 +208,12 @@ note that QUIC is UDP, and a firewall rule that opens TCP does not open UDP.
 1. Provision a Linux host with Python 3 (stdlib only — no pip) and the master
    Caddy (`/var/caddy`), which owns 80/443 and terminates TLS. RoomCAD installs
    its own Caddy binary with `install-caddy.sh`.
+   That script — and `web/serve.sh` on a developer's machine — verifies the
+   downloaded archive against the **SHA-512 Caddy publishes** for the release it
+   resolved, before extracting or running it. A mismatch, a missing entry, or a
+   host with no hash tool aborts without executing anything; the check never
+   degrades into a skip. Its default install target is RoomCAD's own directory
+   only — it must not write into another project's tree.
 2. `mkdir -p /var/roomcad/web && cp server.py /var/roomcad/ && chmod 755 /var/roomcad/server.py`
 3. Restore the database **structure**: `sqlite3 /var/roomcad/rooms.db < rooms.db.sql`.
    It is structure only — it carries no room content, because a public repository

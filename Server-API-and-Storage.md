@@ -11,11 +11,26 @@ One shared password, checked server-side, supplied through the
 an `HttpOnly` cookie; **every other endpoint returns 401 without it**. If the
 password is not configured the service still starts, but logins fail closed.
 
+The cookie is `SameSite=Lax`, and on top of that `POST` and `DELETE` must be
+**same-origin**: an `Origin` header — or a `Referer` standing in for one — has
+to name the host the request was actually made to, or the API answers `403` with
+the usual error envelope. A request carrying neither header is allowed, because
+`curl`, the test suite and a same-origin form post send none, while a browser
+making a cross-site `POST` always sends `Origin`. The check covers
+`POST /api/login` deliberately: a cross-site login can force a session onto a
+visitor and spend the login throttle.
+
 ```bash
 # log in and keep the cookie
 curl -s -c jar.txt -X POST localhost:8078/api/login \
   -H 'Content-Type: application/json' -d '{"password":"letmein"}'
 # {"ok": true}
+
+# A cross-origin POST is refused — but note that curl above sent no Origin at
+# all, which is why it works.
+curl -s -X POST localhost:8078/api/login -H 'Origin: https://evil.example' \
+  -H 'Content-Type: application/json' -d '{"password":"letmein"}'
+# {"error": "cross-origin request refused"}
 
 # every later call reuses it
 curl -s -b jar.txt localhost:8078/api/rooms
