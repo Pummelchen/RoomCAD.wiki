@@ -165,7 +165,7 @@ Closing T11 and T9 meant running the suite properly, and the full run **failed**
 
 | # | Task | Why it matters |
 | --- | --- | --- |
-| T2 | The **click-driven** half of `app.js`: the toolbar and inspector buttons. The boot, the keyboard interface and the live stream are driven now, but the stub DOM has no selector engine — `querySelectorAll` returns nothing — so a click cannot be aimed at a real button | A small, well-understood gap with a known cause, not a mystery. Quality debt, not a production blocker: nothing here is known to be wrong, and `tests/boot.test.mjs` refuses an id the page does not have |
+| T2 | The **click-driven** half of `app.js`: the toolbar and inspector buttons. The boot, the keyboard interface and the live stream are driven for real now. The gap is the stub DOM: it has no selector engine **and it does not parse `innerHTML`**, so the buttons the app renders exist only as text and `querySelectorAll` finds nothing to aim a click at | The enabling step is named rather than mysterious: a small HTML parser plus descendant-selector matching in `dom-stub.mjs`, or a real DOM — which would mean a dependency this repository deliberately does not have. Nothing here is known to be wrong, `tests/boot.test.mjs` refuses an id the page does not have, and the click paths are the same `data-action` handlers the keyboard path already exercises one layer up |
 
 ## Traps found while doing this
 
