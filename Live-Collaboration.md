@@ -52,6 +52,17 @@ if there is one — so you join mid-edit already in sync.
   you are dragging something.
 - **Version-matched.** A draft for a different saved version than yours is
   ignored.
+- **A stale edit is refused, not merged.** Every publish carries the sequence
+  number it was built on. If the room has moved on since — a teammate saved, or
+  published after you — the server rejects the edit and hands back the room as
+  it actually is, and the app tells you the change needs making again. That is
+  deliberate: accepting it would replace everyone else's newer work with your
+  older picture of the room, which is how an afternoon's design disappears in
+  one click. Losing one edit and being told so is the lesser harm.
+- **Drift is checked, not assumed.** With nothing unpublished of your own, the
+  app sends a digest of what it holds every couple of seconds; if the room has
+  moved on it takes the server's copy. A dropped update therefore heals itself
+  instead of leaving the two sides quietly diverged for the rest of the session.
 - **Last write wins.** There is no locking, no CRDT and no merge — this is
   built for two or three people on a private project, not for fifty.
 
@@ -75,5 +86,6 @@ round-trip drives the latency dot next to the version in the footer.
 ## If updates do not arrive
 
 The reverse proxy must not buffer the event stream. Caddy needs
-`flush_interval -1`, and the nginx `location /api/watch/` block needs
-`proxy_buffering off`. See [Troubleshooting](Troubleshooting).
+`flush_interval -1` on the `/api/*` proxy, and `encode gzip` must stay on the
+static `handle` rather than at site level — at site level it wraps this stream
+too. See [Troubleshooting](Troubleshooting).

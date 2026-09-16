@@ -23,6 +23,17 @@ curl -s -b jar.txt localhost:8078/api/rooms
 
 Only a SHA-256 **hash** of the session token is stored, never the token.
 
+The comparison is constant-time and runs over **UTF-8 bytes**, not `str`: Python's
+`secrets.compare_digest` raises `TypeError` when either side holds a non-ASCII
+character, so a password with an accent in it used to kill the handler before the
+failure was counted — no response, a dropped connection, and those attempts
+escaped the throttle entirely. A non-ASCII password now simply works.
+
+Wrong passwords are throttled per client: 10 failures in 300 s earns `429`. The
+client is identified from `X-Forwarded-For`, counted from the end according to
+`ROOMCAD_PROXY_HOPS` (the production deploy sets `1`, because two proxies sit in
+front of the API).
+
 ## Endpoints
 
 | Method | Path | Purpose |
@@ -35,9 +46,15 @@ Only a SHA-256 **hash** of the session token is stored, never the token.
 | `DELETE` | `/api/rooms/<name>` | delete every version of a room |
 | `GET` | `/api/watch/<name>` | Server-Sent Events stream of updates |
 | `POST` | `/api/live/<name>` | publish an unsaved live draft |
+| `POST` | `/api/live-check/<name>` | "am I still in sync?" — a digest, and the room back only if it has drifted |
 | `GET` | `/api/session/last` | the design this browser should reopen |
 | `POST` | `/api/session/last` | remember a design for this browser |
 | `GET` | `/api/status` | `{"count": N}` — sessions active in the last 30 s |
+
+Every body must be a JSON **object**. `[]`, `5` and `"x"` are valid JSON and were
+once handed straight to the handlers, which then reached for `.get(...)`; they are
+answered with `400` before any handler sees them. Errors are always
+`{"error": "<short>"}`.
 
 Names are sanitised to `[A-Za-z0-9_-]`. Saving with an empty name allocates the
 next free `ternak_roomN` inside the same lock as the insert, so two
@@ -122,3 +139,28 @@ and needs no second cookie.
 and pushes it to every watcher with `"live": true`. A real save clears it. They
 are lost on restart, which is fine — they are drafts. See
 [Live Collaboration](Live-Collaboration).
+
+Every publish carries a `baseSeq`, and the server refuses the edit unless it
+matches the room's current sequence — answering `{"ok": false, "stale": true}`
+with the room as it actually is. A client that has fallen behind therefore loses
+its own stale edit **instead of** overwriting everyone else's newer work with it.
+The sequence is per room and is dropped along with the draft when the room is
+deleted. `POST /api/live-check/<name>` is the other half: a client with nothing
+unpublished sends a digest of what it holds, and gets the room back only when it
+has drifted.
+
+## Storage on disk
+
+The database lives at `/var/roomcad/rooms.db`, or wherever `ROOMCAD_DB_PATH`
+points. **`roomcad/server/rooms.db.sql` is structure only** — it deliberately
+carries no room content, because a public repository is the wrong place for real
+designs. Restore it into an empty file to rebuild the schema, and take the rooms
+from a backup of the live database:
+
+```bash
+ssh root@host "sqlite3 /var/roomcad/rooms.db '.dump'" > rooms-$(date +%F).sql
+```
+
+Use `.dump` rather than copying `rooms.db`; in WAL mode the file alone may be
+missing recent commits. `server.py` creates the schema itself at boot, so the SQL
+files are a rebuild aid and documentation — not a migration path.

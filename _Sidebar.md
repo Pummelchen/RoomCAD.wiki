@@ -14,6 +14,7 @@
 
 **Working on it**
 - [Architecture and Development](Architecture-and-Development)
+- [Project Tracker](Project-Tracker)
 - [Troubleshooting](Troubleshooting)
 
 ---

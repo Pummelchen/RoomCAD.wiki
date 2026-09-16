@@ -1,8 +1,8 @@
 # Architecture and Development
 
-RoomCAD is vanilla JavaScript ES modules — no framework, no bundler, **no
-build step**. The backend is one Python file. You can edit a `.js` file and
-reload the page.
+RoomCAD is vanilla JavaScript ES modules — no framework, no bundler, **no build
+step**, and no `package.json`. The backend is one Python file that uses only the
+standard library. You can edit a `.js` file and reload the page.
 
 ## Stack
 
@@ -14,85 +14,122 @@ reload the page.
 | Physics | [Rapier](https://rapier.rs) (WASM, vendored) |
 | Post-processing | Three.js TSL — SSAO + bloom |
 | Backend | Python stdlib `http.server` + `sqlite3` |
-| Web server | Caddy (static files + `/api/*` reverse proxy) |
+| Web server | Caddy — the host's **master** terminates TLS and routes hostnames; RoomCAD runs its **own** Caddy on loopback for the static files and the `/api/*` proxy |
 
-Three.js and Rapier live in `roomcad/web/lib/` and are wired up by an import
-map in `index.html`, so the app works offline and pins its own versions.
+Three.js and Rapier live in `roomcad/web/lib/` and are wired up by an import map
+in `index.html`, so the app works offline and pins its own versions. Their
+licences are in [`THIRD_PARTY_NOTICES.md`](https://github.com/Pummelchen/RoomCAD/blob/main/THIRD_PARTY_NOTICES.md).
 
 ## Modules
 
-The important seam is **`plan.js` is pure, `store.js` is stateful**. Geometry
-has no UI and no side effects, which is why it can be unit-tested directly.
+The important seam is **`plan.js` is pure, `store.js` is stateful**. Geometry has
+no UI and no side effects, which is why it can be unit-tested directly.
 
 | File | Lines | Responsibility |
 | --- | --- | --- |
-| `plan.js` | ~1100 | room model, grid and snapping, wall/opening geometry, wall joins, auto-layout, the JSON format |
-| `store.js` | ~880 | editing state, tools, undo/redo, drag transactions, applying remote rooms |
-| `editor2d.js` | ~1270 | 2D canvas: drawing, hit-testing, zoom/pan/rotate, context menu |
-| `walk3d.js` | ~1690 | Three.js scene, sealed wall solids, sun model, Rapier player, paintball |
-| `city.js` | ~630 | the stylised city: blocks, roads, traffic, street furniture |
-| `app.js` | ~1200 | toolbar/inspector/keyboard wiring, every `/api/*` call, live collaboration |
+| `plan.js` | ~3700 | room model, grid and snapping, wall/opening geometry, wall joins, room detection, auto-layout, the `.rcad` format |
+| `store.js` | ~1400 | editing state, tools, selection, undo/redo, drag transactions, applying remote rooms |
+| `editor2d.js` | ~2100 | 2D canvas: drawing, hit-testing, zoom/pan/rotate, context menu |
+| `walk3d.js` | ~2700 | Three.js scene, sealed wall solids, sun model, Rapier player, paintball |
+| `city.js` | ~5200 | the stylised city: blocks, roads, traffic, parking, signals, weather |
+| `app.js` | ~1800 | toolbar/inspector/keyboard wiring, every `/api/*` call, live collaboration |
+| `svg.js` | 239 | the plan as a measured vector drawing |
 | `audio.js` | 70 | procedural Web Audio sounds |
-| `login.js` | 55 | password gate |
+| `login.js` | 55 | the password gate |
 
-`app.js` is the only module that touches the network.
+**`app.js` and `login.js` are the only modules that touch the network.**
+`plan.js` and `store.js` do no I/O at all — `store.js` holds editing state and
+nothing else; saving, loading and the live channel live in `app.js`. That is why
+the two of them can be tested in Node with no server and no DOM.
 
 ## Design decisions
 
 - **90°-only walls.** The editor locks to the grid axis to stay simple and
-  kid-friendly. It is not AutoCAD, on purpose.
+  kid-friendly. It is not AutoCAD, on purpose — and the model *enforces* it:
+  `sanitize()` drops a wall with both `dx` and `dz`, because `detectRooms()`
+  reads the plan off a grid built from wall endpoints and the 3D collider builds
+  one axis-aligned box per wall, so a diagonal is a shape nothing downstream can
+  represent.
+- **The room's size is measured, not stored.** `syncExtent()` derives `width` and
+  `length` from the walls that are actually drawn, on every commit. The stored
+  fields are a starting point and a fallback for a plan with no walls.
+- **Two repair passes, on purpose.** `sanitize()` runs on *load* and only
+  repairs (or drops) what it cannot represent; `splitWallsAtJunctions()` runs on
+  *edit* and cuts one long wall where a divider meets it. Keeping the cut out of
+  `sanitize` is what makes "what you saved is what you get back" true.
 - **Rooms are closed solids.** Each wall is a single extruded solid with real
   door and window holes, biting 4 cm into the floor slab and the ceiling, and
-  reaching across its neighbour's half thickness at a join. There are no
-  stacked boxes and no hairline seams — see *Invariants* below.
-- **The 3D view builds the wall envelope**, never the larger 2D drawing
-  canvas, so the editable area never appears as concrete outside a window.
-- **The city is a separate module.** `city.js` is handed a building envelope
-  and a seed and knows nothing about the room model, the store or the editor.
-  walk3d owns the integration. That keeps the room renderer free of scenery
-  concerns and means the city can be replaced wholesale.
-- **The city is scenery, not simulation.** Everything is instanced (roughly a
-  dozen draw calls for the whole neighbourhood), nothing casts into the room's
-  shadow maps, and it has no colliders. It is also cached: ordinary editing
-  never regenerates it, and `disposeScene()` deliberately steps around it.
-- **SQLite + WAL + versioning.** Every save is an insert; nothing is
-  overwritten.
+  reaching across its neighbour's half thickness at a join. There are no stacked
+  boxes and no hairline seams — see *Invariants* below.
+- **The 3D view builds the wall envelope**, never the larger 2D drawing canvas,
+  so the editable area never appears as concrete outside a window.
+- **The city is a separate module**, behind a small interface: `build()`,
+  `update()`, `applyTimeOfDay()`, plus `solids` (collision), `collectLights()`
+  and `punchHole()`. It knows nothing about the room model or the store — it is
+  handed a building envelope and a seed. That keeps the room renderer free of
+  scenery concerns and means the city can be replaced wholesale.
+- **The city is scenery, not simulation — for the room.** It is fully instanced
+  (roughly two dozen draw calls for the whole neighbourhood), nothing casts into
+  the room's shadow maps, and it is cached: ordinary editing never regenerates it
+  because it is keyed on the building envelope, the room identity and the floor.
+  It *does* provide colliders and lights, though — that is how you can stand on
+  the pavement and see the street lamps come on.
+- **SQLite + WAL + versioning.** Every save is an insert; nothing is overwritten.
 - **SSE, not WebSockets.** Room updates only travel one way, so a plain event
   stream is enough.
-- **Saves and live drafts are separate channels.** Drafts never create
-  versions and never touch the database.
+- **Saves and live drafts are separate channels.** Drafts never create versions
+  and never touch the database. An edit carries a `baseSeq`, and a publish built
+  on a stale one is refused rather than allowed to overwrite newer work.
 
 ## Invariants worth knowing
 
-These are enforced by `tests/plan-seal.test.mjs`. Breaking one shows up as
-light leaking through a closed room.
+These are enforced by `tests/plan-seal.test.mjs`. Breaking one shows up as light
+leaking through a closed room.
 
-- **Shadow bias must stay zero.** Three.js renders shadow maps from *back*
-  faces, so a closed wall already provides a whole wall thickness of margin
-  against acne. A negative bias on top of that is pure light leak — and
-  because point shadows compare in a non-linear perspective buffer, the slack
-  grows with the square of the distance (a `-0.0015` bias let light through
-  occluders 27 cm away at 3 m, and 1.9 m away at 8 m).
-- **A wall end must cross its neighbour's half thickness** (5 cm for a 10 cm
-  wall) at a join, or the corner keeps a full-height notch of open air.
+- **Shadow bias must stay zero.** Three.js renders shadow maps from *back* faces,
+  so a closed wall already provides a whole wall thickness of margin against
+  acne. A negative bias on top of that is pure light leak — and because point
+  shadows compare in a non-linear perspective buffer, the slack grows with the
+  square of the distance (a `-0.0015` bias let light through occluders 27 cm away
+  at 3 m, and 1.9 m away at 8 m).
+- **A wall end must cross its neighbour's half thickness** (5 cm for a 10 cm wall)
+  at a join, or the corner keeps a full-height notch of open air.
 - **Only true wall ends are extended** — never a doorway edge, or the opening
   would narrow; never a free-standing end, or a drawn wall would measure long.
 - **The city pavement tops out at the room's floor level and leaves the plot
   clear.** Anything above that datum inside the footprint appears *inside* a
   ground-floor room.
+- **The sky dome must contain everywhere the player can walk**, and follow the
+  viewer. A dome is only ever seen from inside it; the city reaches ~272 m from
+  the plot, so a fixed 200 m sphere left the outermost streets outside the sky.
+- **Frames stop when the 3D view is not on screen.** The loop renders, steps
+  physics and drives the whole traffic model, so leaving it running behind the 2D
+  editor costs a full 60 fps for nothing.
 
 ## Tests
 
 ```bash
-for t in tests/*.mjs; do node "$t"; done   # geometry, layout, UI contracts
-python3 tests/server-live.test.py          # spawns a real server on a temp DB
+./tests/run.sh          # everything — the real gate
+./tests/run.sh --fast   # skip the four long fuzz files, ~30 s
+./tests/run.sh plan-seal
 ```
 
-`auto-layout` and `server-live` are behavioural. The others mix real geometry
-checks with **source contracts** — assertions that grep for exact strings in
-the source. They catch silent regressions, but they also mean a rename can
-fail a test without any behaviour changing, so read the assertion before
-"fixing" it.
+There is no test framework and no `npm test`: each file is a plain Node script
+that prints `N passed, M failed` and exits non-zero. `tests/run.sh` runs them
+serially with a per-file timeout, totals the counts, and fails on a timeout.
+`tests/server-live.test.py` brings up a real server on an ephemeral port.
+
+CI runs the full suite on every push and pull request, on top of GitHub's dynamic
+CodeQL scanning.
+
+`auto-layout`, `server-live`, `city-fuzz`, `city-physics`, `editor-fuzz`,
+`layout-fuzz` and `model-fuzz` are behavioural — they drive the real modules.
+Others mix real geometry checks with **source contracts**: assertions that grep
+for exact strings in the source. They catch silent regressions, but they also mean
+a rename can fail a test without any behaviour changing, so read the assertion
+before "fixing" it. `Walk3D` and `app.js` cannot be imported at all (WebGPU, and
+the bare `three` specifier); their tests lift the real functions out of the source
+with `new Function` and run them against fakes.
 
 ## Local development
 
@@ -107,10 +144,11 @@ collaboration all work locally. Skip the API and you get the app with a
 "server not reachable" banner. The first `serve.sh` run downloads Caddy into
 `web/bin/` (git-ignored).
 
-The 3D view needs **WebGPU** — a current Chrome or Safari Technology Preview.
+The 3D view needs **WebGPU** — a current Chrome or Edge, or Safari Technology
+Preview.
 
 ## Releasing
 
 `roomcad/web/version.js` holds the single visible version; bump it for every
-deployed user-facing fix (the footer reads it directly, and a test enforces the
-link). Then [deploy](Hosting-and-Deployment).
+deployed user-facing fix (the footer reads it directly, and
+`tests/version.test.mjs` enforces the link). Then [deploy](Hosting-and-Deployment).

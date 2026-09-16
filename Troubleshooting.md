@@ -7,6 +7,29 @@
 - Running locally? The API is a separate process — start `server.py` as well
   as `serve.sh`.
 
+## The API will not start at all
+
+It runs as the unprivileged `roomcadapp` user in a sandbox, so the usual cause is
+ownership of the data rather than a code fault. `journalctl -u roomcad -n 30`
+will say which.
+
+```bash
+# It must own the database, the WAL sidecars SQLite creates beside it, and the
+# directory they live in. The legacy .rcad directory too: the one-shot migration
+# reads each file and then removes it, so a root-owned one is an unhandled
+# PermissionError at boot.
+useradd --system --no-create-home --shell /usr/sbin/nologin roomcadapp
+install -d -o roomcadapp -g roomcadapp -m 755 /var/roomcad
+chown roomcadapp:roomcadapp /var/roomcad/rooms.db /var/roomcad/rooms.db-wal /var/roomcad/rooms.db-shm
+chown -R roomcadapp:roomcadapp /var/roomcad/rooms
+systemctl restart roomcad
+```
+
+If it started failing right after a unit change, check the unit itself with
+`systemd-analyze verify /etc/systemd/system/roomcad.service`. `ProtectSystem=strict`
+makes the whole filesystem read-only, so the database's tree must appear in
+`ReadWritePaths`.
+
 ## The login form keeps coming back
 
 The password comes from `ROOMCAD_PASSWORD` in `/var/roomcad/roomcad.env`
@@ -26,7 +49,8 @@ systemctl restart roomcad
 Something is buffering the event stream.
 
 - Caddy: the `reverse_proxy` block needs `flush_interval -1`.
-- nginx: `location /api/watch/` needs `proxy_buffering off`.
+- Caddy: `encode gzip` must be on the static `handle`, **not** at site level —
+  at site level it also wraps `/api/*`, which is this stream.
 - Check it directly — this should print an event immediately, not on close:
 
   ```bash
@@ -54,13 +78,21 @@ Run `node tests/plan-seal.test.mjs`; it fails on both.
 
 ## Caddy reload fails with "permission denied"
 
-`scp` uploads with mode `600`. The Caddyfile must be `644`, owned by
-`root:caddy`:
+`scp` uploads with mode `600`, and each Caddy refuses a config it cannot read.
+The two files have different owners:
 
 ```bash
-chmod 644 /etc/caddy/Caddyfile && chown root:caddy /etc/caddy/Caddyfile
-systemctl reload caddy
+# RoomCAD's own Caddyfile
+chmod 640 /var/roomcad/caddy/Caddyfile && chown root:roomcadweb /var/roomcad/caddy/Caddyfile
+systemctl reload roomcad-caddy
+
+# RoomCAD's route in the master
+chmod 644 /var/caddy/projects/roomcad.caddy && chown caddy:caddy /var/caddy/projects/roomcad.caddy
+/usr/bin/caddy validate --config /var/caddy/Caddyfile --adapter caddyfile && systemctl reload caddy
 ```
+
+Always validate the **master's** config before reloading it: an invalid route
+there takes down every other project on the host, not just this one.
 
 ## Cannot walk through a doorway
 

@@ -30,6 +30,7 @@ saved, walkable room in about five minutes.
 | Page | Read it when you want to |
 | --- | --- |
 | [Architecture and Development](Architecture-and-Development) | find your way around the code |
+| [Project Tracker](Project-Tracker) | see what is done, what is open, and what is known to be wrong |
 | [Troubleshooting](Troubleshooting) | fix something that is behaving oddly |
 
 ## Run it locally in 30 seconds
