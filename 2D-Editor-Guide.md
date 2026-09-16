@@ -86,7 +86,10 @@ dresser, armchair.
 - Arrow keys nudge the selection by one grid step.
 - A **light** is a fixture, not furniture: it mounts under the ceiling and may
   sit above furniture. The 60 W bulb hangs on a cord; the 200 W panel is a
-  recessed 60 × 60 cm office fitting.
+  recessed 60 × 60 cm office fitting. You may place as many as you like; the 3D
+  walkthrough lights at most 16 at a time (the nearest to you) and says so in the
+  inspector when a plan goes over — see
+  [3D Walkthrough](3D-Walkthrough#performance).
 
 ## Public areas
 

@@ -18,10 +18,10 @@ bumps it; there are no tags and no releases yet.
 
 | | |
 | --- | --- |
-| Visible version | `10.5` |
+| Visible version | `10.6` |
 | Gate | `./tests/run.sh` (full suite, ~12–15 min) + CI on push/PR |
 | Production | <https://roomcad.91.99.176.243.nip.io/> — deployed from `main` by `roomcad/server/deploy.sh` |
-| Open bugs | 4 tracked below |
+| Open bugs | **0** |
 | Open tasks | 11 tracked below |
 
 ---
@@ -86,20 +86,34 @@ verified. Grouped by area; the commit history has the reasoning for each.
 | `AGENTS.md` was wrong about the repository in four places | corrected, along with the server README, root README and `roomcad/README.md` |
 | The GitHub description ("Shophouse room planner for macOS"), homepage and topics | corrected through the API |
 | Opening-width limits existed in four places that could drift apart; `isTyping()` existed twice with different rules | both single-sourced |
-| 46 new checks across `deploy-config`, `three-environment`, `mode-switch`, `live-state` and `plan-editing`, each verified to fail against the previous code | the fixes cannot silently regress |
+| 122 new checks across eight test files, each verified to fail against the previous code | the fixes cannot silently regress |
+
+### The last four bugs
+
+Fixed on a second pass, after the tasks above, with the same rule: a fix is not
+done until a test that fails without it is in place.
+
+| Item | Outcome |
+| --- | --- |
+| **B1** Ceiling lights were dealt out in plan order — the 17th was dead wherever you stood, and still drawn glowing | The pool follows the viewer (nearest-first, the way the street lamps already worked) and over-budget plans are reported in the inspector. `tests/room-lights.test.mjs` drives the real pool methods and proves the assignment is nearest-first, follows a moving camera, and is not redone once settled |
+| **B2** The shadow-casting street lamp used `bias = -0.004`, the class of value the room's own comments call pure light leak | Zero, with a normal bias derived from its texel size as the sun does. The new guard resolves every `shadow.bias` in the file — literal or behind a constant — and refuses a negative one; verified against both a negative literal and a negative constant |
+| **B3** `detectRooms()` gave up above 60 000 cells and returned nothing, so the m² captions vanished, the floor area silently became the bounding box, and every wall became draggable | A real memory budget (1 000 000 cells) plus `roomDetectionSkipped()`, surfaced as an inspector warning. `tests/plan-editing.test.mjs` proves a plan that the old cap rejected now measures, and that a plan past the new cap reports the skip instead of answering wrongly |
+| **B4** The endpoint drag allowed 15 cm walls while drawing required 30 cm — the file-repair threshold used as the editor's rule | Two named thresholds, the drag on the editor's, and a legacy short wall can be turned or lengthened but not shortened. `tests/wall-lengths.test.mjs` covers all four cases |
 
 ---
 
 ## Open — bugs
 
-Ordered by what a user would notice.
+**None.** Every bug found in the 2026-09-16 audit is fixed, tested and pushed.
+The four below were the last, and each is recorded in **Done** with what it
+actually did:
 
-| # | Bug | Where | Severity |
-| --- | --- | --- | --- |
-| B1 | `MAX_POINT_LIGHTS` counts *fixtures*, not lit ones, so the 17th ceiling light in a plan gets no real light while still being drawn as if it had one — and the user is never told | `walk3d.js` | Low (cosmetic, silent) |
-| B2 | The shadow-bias policy is inconsistent: point and sun bias are pinned to 0 with a long comment explaining why, but the one shadow-casting street lamp sets `bias = -0.004` — the exact class of bias the other comment warns leaks light | `walk3d.js` `buildCityLightPool` | Low |
-| B3 | `detectRooms()` silently gives up above 60 000 cells and returns no regions, at which point `floorArea` falls back to the bounding box and *every* wall becomes draggable. A large plan degrades quietly | `plan.js` | Low–Medium |
-| B4 | Wall-length floors disagree: `sanitize` keeps walls ≥ 0.15 m while drawing and dragging both require 0.30 m, so a document can hold a wall the editor will not let you create or move | `plan.js`, `store.js` | Low |
+| # | Was | Now |
+| --- | --- | --- |
+| B1 | The 17th ceiling light in a plan was dead for the life of the room — the pool was dealt out in plan order — and it was still drawn glowing, so it read as a broken lamp. Nothing said so | The pool goes to the fixtures **nearest the viewer** and follows you, so no particular lamp is the dead one. Over-budget plans are reported in the inspector, in plain words |
+| B2 | The one shadow-casting street lamp held `bias = -0.004`, the exact class of value the room's own comments warn lets light through walls | Zero, with a normal bias derived from its texel size as the sun does. `tests/plan-seal.test.mjs` now resolves **every** `shadow.bias` in the file — literal or named — and refuses a negative one |
+| B3 | `detectRooms()` gave up above 60 000 grid cells and returned no rooms, silently: every m² caption vanished, the floor area became the bounding box, and every wall became draggable | The cap is now a real memory budget (1 000 000 cells, ~4 MB) and `roomDetectionSkipped()` reports a skip, which the inspector shows as a warning next to the number it affects |
+| B4 | The endpoint drag accepted a 15 cm wall while drawing required 30 cm — the file-repair threshold used as if it were the editor's rule, so 20 cm was legal to hold and impossible to make | The two thresholds are named and separate (`MIN_WALL_LENGTH`, `MIN_WALL_LENGTH_KEPT`), the drag uses the editor's, and a legacy short wall can still be turned or lengthened instead of freezing in place |
 
 ## Open — tasks
 

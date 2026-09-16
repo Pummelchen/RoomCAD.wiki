@@ -83,8 +83,16 @@ canvas, so the grey editing area never turns into concrete outside a window.
 ## Performance
 
 The renderer is Three.js **WebGPU** with SSAO and bloom. If the FPS counter
-(top-left) is low, reduce the number of ceiling lights — each one that casts
-shadows costs a full cube shadow map, and only the first 16 get one.
+(top-left) is low, reduce the number of ceiling lights: each one that casts
+shadows costs a full cube shadow map, so RoomCAD lights at most **16** at a
+time.
+
+A room with more than sixteen ceiling lights is not broken, and no particular
+lamp is the one that is always dark — the sixteen nearest you are the ones lit,
+and they change as you walk. The rest are still drawn and still glow, but they
+light nothing. When a plan is over the limit the inspector says so, in the room
+panel under **Ceiling lights**, so a lamp that seems to do nothing is explained
+rather than mysterious.
 
 ## Easter egg
 

@@ -27,12 +27,12 @@ no UI and no side effects, which is why it can be unit-tested directly.
 
 | File | Lines | Responsibility |
 | --- | --- | --- |
-| `plan.js` | ~3700 | room model, grid and snapping, wall/opening geometry, wall joins, room detection, auto-layout, the `.rcad` format |
-| `store.js` | ~1400 | editing state, tools, selection, undo/redo, drag transactions, applying remote rooms |
-| `editor2d.js` | ~2100 | 2D canvas: drawing, hit-testing, zoom/pan/rotate, context menu |
-| `walk3d.js` | ~2700 | Three.js scene, sealed wall solids, sun model, Rapier player, paintball |
+| `plan.js` | ~3750 | room model, grid and snapping, wall/opening geometry, wall joins, room detection, auto-layout, the `.rcad` format |
+| `store.js` | ~1470 | editing state, tools, selection, undo/redo, drag transactions, applying remote rooms |
+| `editor2d.js` | ~2130 | 2D canvas: drawing, hit-testing, zoom/pan/rotate, context menu |
+| `walk3d.js` | ~2850 | Three.js scene, sealed wall solids, sun model, Rapier player, paintball |
 | `city.js` | ~5200 | the stylised city: blocks, roads, traffic, parking, signals, weather |
-| `app.js` | ~1800 | toolbar/inspector/keyboard wiring, every `/api/*` call, live collaboration |
+| `app.js` | ~1820 | toolbar/inspector/keyboard wiring, every `/api/*` call, live collaboration |
 | `svg.js` | 239 | the plan as a measured vector drawing |
 | `audio.js` | 70 | procedural Web Audio sounds |
 | `login.js` | 55 | the password gate |
@@ -57,6 +57,12 @@ the two of them can be tested in Node with no server and no DOM.
   repairs (or drops) what it cannot represent; `splitWallsAtJunctions()` runs on
   *edit* and cuts one long wall where a divider meets it. Keeping the cut out of
   `sanitize` is what makes "what you saved is what you get back" true.
+- **Two different wall-length floors, and they are not the same rule.**
+  `MIN_WALL_LENGTH` (30 cm) is what the *editor* will let you make: drawing or
+  dragging below it is refused. `MIN_WALL_LENGTH_KEPT` (15 cm) is what a *file*
+  may keep, so an older document holding a 20 cm wall still opens. Using the
+  file's threshold as if it were the editor's is how a wall became legal to hold
+  at 15 cm and impossible to draw at 25.
 - **Rooms are closed solids.** Each wall is a single extruded solid with real
   door and window holes, biting 4 cm into the floor slab and the ceiling, and
   reaching across its neighbour's half thickness at a join. There are no stacked
@@ -105,6 +111,21 @@ leaking through a closed room.
 - **Frames stop when the 3D view is not on screen.** The loop renders, steps
   physics and drives the whole traffic model, so leaving it running behind the 2D
   editor costs a full 60 fps for nothing.
+- **No shadow caster is ever given a negative depth bias.** The rule above is the
+  rule for every light in the renderer, not just the room's — a street lamp held
+  `-0.004` for a while, which is the same class of value and the same leak.
+  `tests/plan-seal.test.mjs` resolves every `shadow.bias` in the file, literal or
+  named, and refuses a negative one.
+- **The renderer's light budget is spent on what you can see.** A room may hold
+  more ceiling fixtures than the walkthrough will light, so the pool goes to the
+  nearest ones and follows the viewer, rather than being dealt out in plan order
+  where one particular lamp is dead for the life of the room. Being over budget
+  is reported in the inspector, never silent.
+- **A plan too large to decompose says so.** Room detection is a flood fill whose
+  grid is built from wall endpoints, so cost grows with the square of the
+  distinct coordinates; it has a memory cap and a `roomDetectionSkipped()` flag.
+  Returning no rooms silently is what used to make every m² vanish and every wall
+  draggable with no explanation.
 
 ## Tests
 
