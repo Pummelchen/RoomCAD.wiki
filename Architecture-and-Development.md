@@ -178,6 +178,12 @@ because they check things the others structurally cannot:
   — and that a bare `z`, or ⌘Z inside a text field, does not. It also checks the
   live `EventSource` is opened for the resumed room. This is the wiring that
   exists only inside `app.js`, and nothing could reach it before the resolver did.
+- **`app-clicks.test.mjs`** clicks the app's real controls. The stub loads the real
+  `index.html` (`installDOM({ page: true })`), parses `innerHTML`, and bubbles events,
+  so the toolbar, the palettes, the mode and grid pickers, New Room, the export menu
+  and the inspector's delegated `data-action` handler are all driven the way a person
+  drives them. Before that, none of those handlers was even attached: they are bound
+  at load by querying markup the stub did not have.
 - **`city-turns.test.mjs`** covers the traffic's junction decisions: that a
   recorded decision names a junction by road AND direction, that overriding a
   decision drops the record, and that a vehicle at the outermost junction is always

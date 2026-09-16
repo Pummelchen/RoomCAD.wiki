@@ -22,7 +22,7 @@ bumps it; there are no tags and no releases yet.
 | Gate | `./tests/run.sh` (full suite, ~12–15 min) + CI on push/PR |
 | Production | <https://roomcad.91.99.176.243.nip.io/> — deployed from `main` by `roomcad/server/deploy.sh` |
 | Open bugs | **0** — B5 (a bus driving off the grid) was found and fixed during this pass |
-| Open tasks | **1** — the narrowed T2 below (the click-driven UI); T1 and T3–T11 are done |
+| Open tasks | **0** — T1–T11 are all done |
 
 **Production note:** the code is ready; the deployment is not done. Production
 serves `10.4` while `main` is `10.7`, and the deploy is the first one to run the
@@ -163,9 +163,11 @@ Closing T11 and T9 meant running the suite properly, and the full run **failed**
 
 ## Open — tasks
 
+**None.** T2 was the last, and its click-driven half is covered now.
+
 | # | Task | Why it matters |
 | --- | --- | --- |
-| T2 | The **click-driven** half of `app.js`: the toolbar and inspector buttons. The boot, the keyboard interface and the live stream are driven for real now. The gap is the stub DOM: it has no selector engine **and it does not parse `innerHTML`**, so the buttons the app renders exist only as text and `querySelectorAll` finds nothing to aim a click at | The enabling step is named rather than mysterious: a small HTML parser plus descendant-selector matching in `dom-stub.mjs`, or a real DOM — which would mean a dependency this repository deliberately does not have. Nothing here is known to be wrong, `tests/boot.test.mjs` refuses an id the page does not have, and the click paths are the same `data-action` handlers the keyboard path already exercises one layer up |
+| T2 | — | **Closed.** The buttons are driven. The stub parses the real `index.html` and parses `innerHTML`, events bubble, and `app-clicks.test.mjs` clicks a toolbar tool, a build-palette tool, a grid button, a furniture icon (and the same icon again), the mode segments, New Room, the export menu, and Delete Wall through the inspector's delegated handler. Each was checked against a deliberately broken `app.js` |
 
 ## Traps found while doing this
 
