@@ -22,7 +22,7 @@ bumps it; there are no tags and no releases yet.
 | Gate | `./tests/run.sh` (full suite, ~12–15 min) + CI on push/PR |
 | Production | <https://roomcad.91.99.176.243.nip.io/> — deployed from `main` by `roomcad/server/deploy.sh` |
 | Open bugs | **0** — B5 (a bus driving off the grid) was found and fixed during this pass |
-| Open tasks | **1** — the narrowed T2 below; T1 and T3–T11 are done |
+| Open tasks | **1** — the narrowed T2 below (the click-driven UI); T1 and T3–T11 are done |
 
 **Production note:** the code is ready; the deployment is not done. Production
 serves `10.4` while `main` is `10.7`, and the deploy is the first one to run the
@@ -159,13 +159,13 @@ Closing T11 and T9 meant running the suite properly, and the full run **failed**
 | --- | --- | --- |
 | T1 | `login.js` — the password gate — had **zero** tests. It has no exports and runs its session probe at import | `tests/login.test.mjs`, 23 checks: the probe shows or hides the form and fails **closed** when the server is unreachable; the 401 hook app.js calls is the same routine; a correct password reloads, a wrong one does not and says so; a network error is reported separately; the field is emptied *before* the request goes out. Each scenario loads its own copy of the file, because a distinct query string does **not** re-evaluate an already-imported module — see the trap below. Proven to bite by three injected regressions |
 | T9 | Nothing checked that the page can boot: the import map, the module graph, the element ids | `tests/boot.test.mjs`, a boot contract with no browser and no dependencies (the repository has no `package.json`, and a headless browser would change that). It walks the real import graph from both entry modules, resolves every specifier through the import map, refuses an element id the code looks up but the page does not have, and refuses a module nothing loads. All four of those failures were injected and caught. **It proves the graph and the DOM contract, not that anything renders** — that still needs a browser |
-| T2 | `app.js` coverage was a few lifted fragments | **Narrowed, not closed.** `tests/app-internals.test.mjs` now covers the **escaping boundary** (`esc()` against the five characters, and a source contract that every user-controlled value interpolated into an HTML template goes through it — it is the only thing between a room name and the `innerHTML` it lands in), `roomDigest()` cross-checked against Node's own SHA-256 including non-ASCII, `exportBaseName()` including a hostile `../../etc/passwd`, and the footer's latency thresholds. What remains untested is app.js's DOM event wiring and inspector rendering |
+| T2 | `app.js` coverage was a few lifted fragments, because it **could not be imported at all** — it imports `walk3d.js`, and the vendored addons behind that import the bare `three` themselves, so rewriting a module's own import lines died one file deeper every time | **Mostly closed, and the blocker is gone.** `tests/harness/three-resolver.mjs` resolves the page's import map for the whole graph, so `app.js` is imported for real: `app-wiring.test.mjs` boots it, lets it adopt the room the server names, fires its own `document` keydown handler to check ⌘Z reaches `store.undo` (and that a bare `z`, or ⌘Z in a text field, does not), and checks the live `EventSource` is opened. `app-internals.test.mjs` covers the **escaping boundary** (`esc()` against the five characters, and a source contract that every user-controlled value in an HTML template goes through it), `roomDigest()` cross-checked against Node's own SHA-256 including non-ASCII, `exportBaseName()` against a hostile `../../etc/passwd`, and the footer thresholds |
 
 ## Open — tasks
 
 | # | Task | Why it matters |
 | --- | --- | --- |
-| T2 | The rest of `app.js`: its DOM event wiring and the inspector's rendering. The pure logic and the escaping boundary are covered now, and `tests/boot.test.mjs` holds the ids it looks up | It is still the largest untested surface. This is quality debt, not a production blocker — nothing here is known to be wrong |
+| T2 | The **click-driven** half of `app.js`: the toolbar and inspector buttons. The boot, the keyboard interface and the live stream are driven now, but the stub DOM has no selector engine — `querySelectorAll` returns nothing — so a click cannot be aimed at a real button | A small, well-understood gap with a known cause, not a mystery. Quality debt, not a production blocker: nothing here is known to be wrong, and `tests/boot.test.mjs` refuses an id the page does not have |
 
 ## Traps found while doing this
 

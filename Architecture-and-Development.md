@@ -148,12 +148,18 @@ CodeQL scanning.
 Others mix real geometry checks with **source contracts**: assertions that grep
 for exact strings in the source. They catch silent regressions, but they also mean
 a rename can fail a test without any behaviour changing, so read the assertion
-before "fixing" it. `Walk3D` and `app.js` cannot be imported at all (WebGPU, and
-the bare `three` specifier); their tests lift the real functions out of the source
-with `new Function` and run them against fakes.
+before "fixing" it.
 
-Three of them are worth knowing about by name, because they check things the
-others structurally cannot:
+**`app.js` used to be impossible to import**, and several tests still lift
+functions out of its source with `new Function` because that was the only way in.
+It is importable now: `tests/harness/three-resolver.mjs` is a module-resolution
+hook that reads the import map out of `index.html` and resolves those specifiers
+for the whole graph at once. Rewriting a module's own import lines cannot do it —
+`walk3d.js` imports `three/addons/…`, and those vendored addons import the bare
+`three` themselves, so the chain dies one file deeper than any rewrite reaches.
+A test opts in with `registerHooks({ resolve })` before it imports, which needs no
+runner change and touches no other test. Five of them are worth knowing by name,
+because they check things the others structurally cannot:
 
 - **`boot.test.mjs`** is a **boot contract**. It walks the app's real import graph
   from both entry modules, resolves every specifier through the import map in
@@ -166,6 +172,12 @@ others structurally cannot:
   file per scenario. A fresh query string is *not* enough: an already-evaluated
   module is returned as-is, so every scenario would silently share the first one's
   session-probe result.
+- **`app-wiring.test.mjs`** boots `app.js` for real and drives it: it answers the
+  API from a fake, lets the app adopt the room the server names, and then fires
+  the app's own `document` keydown handler to check that ⌘Z reaches `store.undo`
+  — and that a bare `z`, or ⌘Z inside a text field, does not. It also checks the
+  live `EventSource` is opened for the resumed room. This is the wiring that
+  exists only inside `app.js`, and nothing could reach it before the resolver did.
 - **`city-turns.test.mjs`** covers the traffic's junction decisions: that a
   recorded decision names a junction by road AND direction, that overriding a
   decision drops the record, and that a vehicle at the outermost junction is always
