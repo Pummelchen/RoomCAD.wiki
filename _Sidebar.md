@@ -1,5 +1,7 @@
 ## RoomCAD
 
+**Use it now** → <https://roomcad.91.99.176.243.nip.io/>
+
 **Using it**
 - [Home](Home)
 - [Getting Started](Getting-Started)
