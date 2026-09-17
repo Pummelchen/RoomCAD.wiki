@@ -1,252 +1,99 @@
 # Project Tracker
 
-The single place that answers "what is being worked on, what is done, and what
-is known to be wrong". Keep it short and true: an item moves to **Done** only
-when it is committed to `main` and the suite is green, and a new discovery gets
-a row here in the same session it is found.
+The single place that answers "what is being worked on, what is done, and what is
+known to be wrong". **One row per item**, whatever kind it is — a bug, a piece of
+work, a decision not to change something, or something waiting on a person.
 
-**Gate:** `./tests/run.sh` — the whole suite, or `--fast` to skip the four long
-fuzz files. CI runs the full suite on every push and pull request. A change is
-done when that is green, not when it "should work".
+**Gate:** `./tests/run.sh` — the whole suite, 29 files and 1932 checks. CI runs it
+on every push and pull request. A row is `Done` only when it is committed to `main`
+and that is green, not when it "should work".
 
-**Versions:** the visible release is `roomcad/web/version.js`. A user-facing fix
-bumps it; there are no tags and no releases yet.
+**Version:** `roomcad/web/version.js` is the only release source. `10.7` is
+deployed to <https://roomcad.91.99.176.243.nip.io/>, and `roomcad/server/deploy.sh`
+is what put it there. There are no tags and no releases yet.
 
----
+**Adding to this:** a new discovery gets a row here in the same session it is
+found, with its status — including the ones that are decisions rather than defects,
+so nobody "fixes" them by accident.
 
-## Status at a glance
+**Codes:** `A` audit pass · `B` bug · `T` task · `D` deliberate, not a bug ·
+`H` waiting on a human · `N` note. Code-level traps are not repeated here — they
+live in `AGENTS.md`, which is this repository's one instruction file.
 
-| | |
-| --- | --- |
-| Visible version | `10.7` |
-| Gate | `./tests/run.sh` (full suite, ~12–15 min) + CI on push/PR |
-| Production | <https://roomcad.91.99.176.243.nip.io/> — **`10.7` deployed** from `main` (`2a76116`) by `roomcad/server/deploy.sh` |
-| Open bugs | **0** — B5 (a bus driving off the grid) was found and fixed during this pass |
-| Open tasks | **0** — T1–T11 are all done |
+**Counts:** 55 Done · 5 Open · 8 Won't fix · 1 Waiting · 4 Reference.
 
-**Production note:** deployed on 2026-09-16 — `10.7` is live, and the API now runs
-as the unprivileged `roomcadapp` inside the sandbox (5.3 MEDIUM, from 9.4 UNSAFE as
-root). The database was backed up to `/var/roomcad/backups/predeploy-10.7-*.db`
-(35 rows) immediately before, and verified intact after. Only the WebGPU visual
-check is still outstanding — see **Waiting on a human**.
-
----
-
-## Done — audit of 2026-09-16
-
-A full pass from deployment to rendering, fixing every defect that could be
-verified. Grouped by area; the commit history has the reasoning for each.
-
-### Correctness and security (server)
-
-| Item | Outcome |
-| --- | --- |
-| `POST /api/login` crashed with `TypeError` on a non-ASCII password — no response, dropped connection, and because the failure was never counted it escaped the login throttle entirely | `password_matches()` compares UTF-8 bytes; a non-ASCII password now also *works* |
-| `_read_json()` returns a list or scalar for `[]`, `5`, `"x"`; callers reached for `.get(...)` — an unhandled `AttributeError` on `/api/live-check/` | all bodies go through `_read_json_object()` → 400 |
-| `get_conn()` was an unlocked check-then-act: a leaked connection and a double `init_db`/migration | double-checked under a lock |
-| `migrate()` unlinked each legacy file before committing its row — a crash lost the room from both places | commits the row before removing the file |
-| `delete_room()` left the room's `LIVE_SEQ` entry behind — one entry per name ever seen | pruned with the draft |
-| `rooms.db.sql` published two real saved rooms in a public repository | structure only; restores into an empty file |
-| The API ran **as root with no sandbox** | `User=roomcadapp` + 10 sandbox directives; `systemd-analyze security` 9.4 UNSAFE → 5.3 MEDIUM |
-| `encode gzip` sat at site level, wrapping the SSE stream | moved onto the static `handle` |
-| `.gitignore` left `__pycache__`, the downloaded Caddy and `rooms.db` stageable | all ignored |
-
-### Correctness (2D editor, mode switching, live sync)
-
-| Item | Outcome |
-| --- | --- |
-| A drag torn down by blur/pinch left `dragTransactionActive` stuck — the client silently stopped accepting teammates' edits | one `abortDrag()` path for every non-committing teardown |
-| Undo during a drag destroyed the user's most recent real history entry | one owner for the drag snapshot; undo/redo cancel the drag |
-| `liveSeq` was never reset per room, so the **first edit in every newly-opened room** was refused as stale and discarded | reset when the watched room changes |
-| A failed live push left `liveUnpublished` set, permanently disabling the drift check | cleared on failure |
-| Walking in 3D also fired the 2D tool shortcuts (`W`→wall, `D`→door, `Delete`→delete selection) | 2D-only keys gated on mode |
-| `⌘Z` inside a text field undid the drawing instead of the text | text-editing chords left to the browser |
-| New Room / Open in 3D left the 3D view — and its render loop — running behind a 2D plan | the change handler follows the mode |
-| A plain click with the measure tool committed a "0 cm" measurement | a real drag is required |
-| `#version-modal` had no CSS rule at all | shares `#open-modal`'s overlay |
-| `drawFixture` built an invalid colour (`"rgb(...)" + "30"`) and silently painted the wrong colour | real `rgba()` |
-| `dimensionBoxes` was cleared after being filled; m² captions compared device px against CSS px | both fixed |
-| A load naming an unknown furniture kind **threw**, so the defensive loader could not load the very documents it exists for | unknown kinds are dropped, as other unrepairable objects already were |
-| A hand-edited diagonal wall survived the whole load path — `detectRooms` then reported the wrong room count silently, and the 3D collider built a Z-aligned box for it | such walls are dropped on load |
-| `splitWallsAtJunctions` let two junctions 4 cm apart produce a 4 cm piece that `sanitize` then dropped on reload, so a boundary became a hole | cuts keep `MIN_WALL_LENGTH` apart |
-| The `width`/`length` clamp claimed a 2–20 m range that `syncExtent()` overwrote on the next line | extent is derived; the clamp that remains is the plate's real one |
-
-### Correctness (3D)
-
-| Item | Outcome |
-| --- | --- |
-| **The 3D loop never stopped** — after one visit to 3D, WebGPU, Rapier and the 680-car traffic model ran at 60 fps behind the 2D editor | `pause()`/`resume()`, wired to the mode switch |
-| The room was built twice on first 3D entry, the first build discarded unrendered and unlit | `build()` refuses to run before an environment exists |
-| The sky dome (200 m) was smaller than the walkable city (≈272 m) — you could stand outside it | sized from the city's reach and follows the viewer |
-| Physics read the traffic one frame behind what was drawn | city advances before the physics that consumes it |
-| Lights and their shadow maps were dropped on every rebuild, never disposed | disposed in `disposeScene` |
-
-### Process and documentation
-
-| Item | Outcome |
-| --- | --- |
-| The suite had no runner: no timeout, no totals, and a hang produced no usable exit code | `tests/run.sh`, proven to fail on an assertion and on a timeout |
-| Nothing ran the suite automatically; `deploy.sh` shipped without a gate | CI on push and pull request |
-| `city-physics` was **genuinely flaky** — it failed on a machine that was merely busy | the traffic's runtime randomness is now swappable and the test seeds it; output is byte-identical across runs and passes under six-way parallel load |
-| `THIRD_PARTY_NOTICES.md` did not exist, though `RELEASE.md` §1.6 requires it — Rapier (Apache-2.0) is redistributed with no licence header | notices + both licence texts |
-| `AGENTS.md` was wrong about the repository in four places | corrected, along with the server README, root README and `roomcad/README.md` |
-| The GitHub description ("Shophouse room planner for macOS"), homepage and topics | corrected through the API |
-| Opening-width limits existed in four places that could drift apart; `isTyping()` existed twice with different rules | both single-sourced |
-| 122 new checks across eight test files, each verified to fail against the previous code | the fixes cannot silently regress |
-
-### The last four bugs
-
-Fixed on a second pass, after the tasks above, with the same rule: a fix is not
-done until a test that fails without it is in place.
-
-| Item | Outcome |
-| --- | --- |
-| **B1** Ceiling lights were dealt out in plan order — the 17th was dead wherever you stood, and still drawn glowing | The pool follows the viewer (nearest-first, the way the street lamps already worked) and over-budget plans are reported in the inspector. `tests/room-lights.test.mjs` drives the real pool methods and proves the assignment is nearest-first, follows a moving camera, and is not redone once settled |
-| **B2** The shadow-casting street lamp used `bias = -0.004`, the class of value the room's own comments call pure light leak | Zero, with a normal bias derived from its texel size as the sun does. The new guard resolves every `shadow.bias` in the file — literal or behind a constant — and refuses a negative one; verified against both a negative literal and a negative constant |
-| **B3** `detectRooms()` gave up above 60 000 cells and returned nothing, so the m² captions vanished, the floor area silently became the bounding box, and every wall became draggable | A real memory budget (1 000 000 cells) plus `roomDetectionSkipped()`, surfaced as an inspector warning. `tests/plan-editing.test.mjs` proves a plan that the old cap rejected now measures, and that a plan past the new cap reports the skip instead of answering wrongly |
-| **B4** The endpoint drag allowed 15 cm walls while drawing required 30 cm — the file-repair threshold used as the editor's rule | Two named thresholds, the drag on the editor's, and a legacy short wall can be turned or lengthened but not shortened. `tests/wall-lengths.test.mjs` covers all four cases |
-
----
-
-## Open — bugs
-
-**None.** Every bug found in the 2026-09-16 audit is fixed, tested and pushed.
-The four below were the last, and each is recorded in **Done** with what it
-actually did:
-
-| # | Was | Now |
-| --- | --- | --- |
-| B1 | The 17th ceiling light in a plan was dead for the life of the room — the pool was dealt out in plan order — and it was still drawn glowing, so it read as a broken lamp. Nothing said so | The pool goes to the fixtures **nearest the viewer** and follows you, so no particular lamp is the dead one. Over-budget plans are reported in the inspector, in plain words |
-| B2 | The one shadow-casting street lamp held `bias = -0.004`, the exact class of value the room's own comments warn lets light through walls | Zero, with a normal bias derived from its texel size as the sun does. `tests/plan-seal.test.mjs` now resolves **every** `shadow.bias` in the file — literal or named — and refuses a negative one |
-| B3 | `detectRooms()` gave up above 60 000 grid cells and returned no rooms, silently: every m² caption vanished, the floor area became the bounding box, and every wall became draggable | The cap is now a real memory budget (1 000 000 cells, ~4 MB) and `roomDetectionSkipped()` reports a skip, which the inspector shows as a warning next to the number it affects |
-| B4 | The endpoint drag accepted a 15 cm wall while drawing required 30 cm — the file-repair threshold used as if it were the editor's rule, so 20 cm was legal to hold and impossible to make | The two thresholds are named and separate (`MIN_WALL_LENGTH`, `MIN_WALL_LENGTH_KEPT`), the drag uses the editor's, and a legacy short wall can still be turned or lengthened instead of freezing in place |
-
-## Done — production-readiness pass
-
-The eleven tasks left open by the audit. Ten of them are closed; each entry says
-what actually changed and how it is held in place.
-
-### Security and supply chain
-
-| # | Was | Now |
-| --- | --- | --- |
-| T4 | Nothing limited how many live SSE streams a client could hold, and `request_queue_size` was socketserver's default of 5 — smaller than one browser opening a stream per tab | `MAX_WATCHERS_TOTAL = 256` protects the process, `MAX_WATCHERS_PER_SESSION = 16` stops one client starving the rest; both are enforced **before** the SSE headers are written, so a refusal is a clean `503` with the JSON envelope that registers nothing. The backlog is 128. Registration and the session map are guarded by the existing lock, and the `finally`'s `pop` stays idempotent |
-| T5 | The only CSRF defence was the `SameSite=Lax` cookie attribute — no token, no `Origin` check. `POST /api/logout` is deliberately unauthenticated, so cross-site it could still clear a cookie | `_require_same_origin()` refuses a `POST`/`DELETE` whose `Origin` (or `Referer`) does not name the host the request was made to, with the host taken from the request's own `Host` header rather than a hard-coded name. **A request with no `Origin` is still allowed** — curl, the suite and same-origin form posts send none — and `/api/login` is covered deliberately, because a cross-site login can force a session and burn the throttle |
-| T6 | `serve.sh` and `install-caddy.sh` downloaded Caddy and executed it with no verification at all | Both check the archive against the SHA-512 Caddy publishes for the resolved release before extracting or running it. A mismatch, a missing entry, or a machine with no hash tool **aborts without executing anything** — the check never degrades into a skip. Verified against a real release: the genuine tarball verifies, a corrupted copy is rejected, and the logic was re-run under macOS's bash 3.2 |
-| T7 | `install-caddy.sh`'s default target list included `/var/xaios_updater`, another project's directory | The default is RoomCAD's own path only; an explicit list is still honoured. The usage example no longer names a neighbour either |
-
-### Correctness and code health
-
-| # | Was | Now |
-| --- | --- | --- |
-| T3 | `tests/editor-fuzz.test.mjs` compared CSS-pixel coordinates against `canvas.width` — **device** pixels. It passed because `installDOM()` defaults to `dpr = 1` | The helper uses the CSS box, and the block now runs against a deliberately high-DPI backing store and asserts that it is not vacuous. Against the old helper it fails with `939,861 on 1200x800` — a label off the right-hand side of the canvas being called on-screen || T8 | Dead code: `CORRIDOR_WIDTH`, `frontageLength`, the write-only `hasDoor`/`hasWindow` sets, the vestigial `score`/`alternatives`, `Editor2D.displaySize()` | All removed, each confirmed unreferenced first. `detectRooms()`'s `hasDoor` **field** was kept — `svg.js` and four test files read it. The `fit()` contract test now asserts the invariant directly (`fit()` must not reach for `P.canvasOf`) instead of naming the helper that no longer exists |
-| T10 | `walk3d.js`'s `cityReach()` recomputed city.js's reach formula from four of its constants — a copy that had already drifted once | `City.reachFor(bounds)` is the single source; `walk3d` asks for it, and the four constants it no longer needs are out of its import line |
-| T11 | Per-vehicle-per-frame string keys for the turn control, and a fresh object from `_nextJunction` for every vehicle every frame | The turn-control keys are interned in a table built once per city, with the strings identical to the hand-built ones so the existing maps and test agree. `_nextJunction` takes an optional object to fill; the two per-frame callers reuse a per-vehicle scratch, while the two-second turn review and the fuzz test still get a fresh object — they **hold** the result across a later call, which is why a shared one would have broken them |
-
-### The bug this pass found, while making the gate trustworthy
-
-Closing T11 and T9 meant running the suite properly, and the full run **failed** where the same file had passed on its own: `city-fuzz` reported one teleport, one vehicle 13.1 m past the outermost road, and one rescued by the safety net. That is not a flake to be re-run — it was a real invariant violation, and all that was non-deterministic was the drive.
-
-- **The gate was non-deterministic.** `city.js` drives the traffic with real `Math.random()` in production, on purpose, and `city-fuzz` drove twenty cities without seeding it. The same fix as `city-physics` — `setTransportRandom()` with a seeded generator — makes one drive repeatable, so a failure is a fact about the code rather than about the machine. Hunting that drive across seeds then found **B5**; the seed that reproduces it is `hunt-42`.
-- **B5 — a bus drove off the edge of the city.** Two defects, either of which could produce it on its own:
-  1. **A recorded junction decision stored only the road *index*, and an index is not a junction.** Ten roads and two axes means index 0 names four different junctions, so a decision to carry straight on through index 0 one way still counted as "already decided" when the vehicle came back to index 0 the other way — where carrying on is not a road. The record is now `_junctionId(axis, dir, index)`, which includes the direction.
-  2. **The stop-for-a-space path overrode `turn`/`mustTurn` without clearing the record.** A bus that had decided a *compulsory* turn at the outermost junction could pull in somewhere, keep the stale record, and then be told "already decided" at that junction, where the stale decision was the straight-on one. It now clears `turnDecidedAt` — and `_decideTurn` refuses to act on a "carry on" record at a junction with no road ahead, which is the reader's own guard, so the invariant holds whatever a future writer forgets.
-
-  With the fixes reverted the escape reproduces on the seed; with them it is clean. `tests/city-turns.test.mjs` pins all of it: junction identity, the clearing, the compulsory turn for every way of arriving at the edge, and 20 000 frames of the real drive asserting the escaping precondition never holds.
-
-### Tests that did not exist
-
-| # | Was | Now |
-| --- | --- | --- |
-| T1 | `login.js` — the password gate — had **zero** tests. It has no exports and runs its session probe at import | `tests/login.test.mjs`, 23 checks: the probe shows or hides the form and fails **closed** when the server is unreachable; the 401 hook app.js calls is the same routine; a correct password reloads, a wrong one does not and says so; a network error is reported separately; the field is emptied *before* the request goes out. Each scenario loads its own copy of the file, because a distinct query string does **not** re-evaluate an already-imported module — see the trap below. Proven to bite by three injected regressions |
-| T9 | Nothing checked that the page can boot: the import map, the module graph, the element ids | `tests/boot.test.mjs`, a boot contract with no browser and no dependencies (the repository has no `package.json`, and a headless browser would change that). It walks the real import graph from both entry modules, resolves every specifier through the import map, refuses an element id the code looks up but the page does not have, and refuses a module nothing loads. All four of those failures were injected and caught. **It proves the graph and the DOM contract, not that anything renders** — that still needs a browser |
-| T2 | `app.js` coverage was a few lifted fragments, because it **could not be imported at all** — it imports `walk3d.js`, and the vendored addons behind that import the bare `three` themselves, so rewriting a module's own import lines died one file deeper every time | **Mostly closed, and the blocker is gone.** `tests/harness/three-resolver.mjs` resolves the page's import map for the whole graph, so `app.js` is imported for real: `app-wiring.test.mjs` boots it, lets it adopt the room the server names, fires its own `document` keydown handler to check ⌘Z reaches `store.undo` (and that a bare `z`, or ⌘Z in a text field, does not), and checks the live `EventSource` is opened. `app-internals.test.mjs` covers the **escaping boundary** (`esc()` against the five characters, and a source contract that every user-controlled value in an HTML template goes through it), `roomDigest()` cross-checked against Node's own SHA-256 including non-ASCII, `exportBaseName()` against a hostile `../../etc/passwd`, and the footer thresholds |
-
-## Open — tasks
-
-**None.** T2 was the last, and its click-driven half is covered now.
-
-| # | Task | Why it matters |
-| --- | --- | --- |
-| T2 | — | **Closed.** The buttons are driven. The stub parses the real `index.html` and parses `innerHTML`, events bubble, and `app-clicks.test.mjs` clicks a toolbar tool, a build-palette tool, a grid button, a furniture icon (and the same icon again), the mode segments, New Room, the export menu, and Delete Wall through the inspector's delegated handler. Each was checked against a deliberately broken `app.js` |
-
-## Traps found while doing this
-
-- **A distinct query string does not re-evaluate an already-imported ES module.**
-  `import("./x.js?a=1")` and `import("./x.js?a=2")` are the same module if the
-  first one already ran — the second resolves to the cached instance and its body
-  never executes again. The first version of `login.test.mjs` was built on the
-  opposite assumption and was silently inert: every scenario after the first
-  shared the first one's result, and the checks "passed" against a module that
-  had not run. It loads a fresh **copy at a fresh path** per scenario instead.
-  (`live-multi.test.mjs` builds five stores from five query strings and asserts
-  they are distinct objects — which is a different thing from five evaluations,
-  because a module that runs once can still hand out five objects.)
-- **A test that configures its own preconditions can hide the bug it is for.**
-  T3 passed for months because `installDOM()` defaulted `dpr` to 1, making CSS
-  pixels and device pixels the same number. The fix is not just the right
-  comparison, it is asserting that the two spaces differ, so the check cannot
-  quietly become vacuous again.
-
-## Known and deliberate
-
-Not bugs; recorded so they are not "fixed" by accident.
-
-- **`furnitureFootprint()` and `furnitureCenter()` stay strict** about an unknown
-  furniture kind. `sanitize()` guarantees the invariant on load and the three
-  call sites that could be reached with an un-repaired item now guard, so a
-  fallback here would only hide a broken invariant rather than handle one.
-- **`walk3d.js`'s non-axis collider branch is now unreachable.** `sanitize()`
-  drops diagonal walls on load, so the branch that builds an axis-aligned box for
-  a slanted wall is defensive only. It is left in place rather than deleted: it is
-  the collider's own guard against a wall it cannot represent, and it should not
-  depend on a different module's filter for correctness.
-- **`walk3d.dispose()` has no caller.** The walkthrough lives for the page's
-  lifetime, so the teardown path is defensive only.
-- **`GET /api/session/last` answers `null` with a 200** on an empty database.
-  Odd for REST, but a pinned contract (`tests/server-live.test.py`).
-- **`POST /api/logout` needs no valid session** — an already-invalid session must
-  still be able to clear its cookie.
-- **`sanitize()` repairs and drops silently** — walls under 0.15 m, doors on
-  too-short walls, labels with no centre, furniture of an unknown kind, diagonal
-  walls. It is the loader's defensive pass, and it is meant to be quiet.
-- **The traffic is deliberately not reproducible in production.** The city's
-  layout is seeded; what the cars then do is real `Math.random`, so no two
-  reloads drive identically. `setTransportRandom()` exists so a gate can make one
-  drive repeatable, and nothing in the app calls it.
-- **The vendored Rapier build carries no version string**, so it cannot be
-  identified from the repository. Recorded in `THIRD_PARTY_NOTICES.md`; the next
-  upgrade should pin it.
-
-## Waiting on a human
-
-One thing, and it is not a code change.
-
-**Eyes on the 3D, in a WebGPU browser.** The light-pool and shadow-bias fixes were
-verified by lifting the real methods and driving them with fakes, and by resolving
-every `shadow.bias` in `walk3d.js`. **Nothing in this repository renders the
-scene** — `Walk3D` needs WebGPU and cannot be instantiated headlessly, and
-`tests/boot.test.mjs` deliberately stops at the module graph. So the rendered
-result of B1 and B2 is unverified: in particular, if the normal bias derived for
-the street lamp's 512² map is wrong for its reach, the symptom would be shadow
-acne on lit street surfaces at night.
-
----
-
-## Deployed 2026-09-16
-
-`10.7` is live. The deploy was the first to run the hardened unit, so it was
-rehearsed first (above) and backed up immediately before:
-
-- **Backup:** `sqlite3 .backup` of the live database to
-  `/var/roomcad/backups/predeploy-10.7-20260916-230142.db` — a consistent copy,
-  not a `cp`, because most of the data was still only in the `-wal` file. 35 rows
-  before, 35 after.
-- **Verified after the deploy:** `version.js` serves `10.7`; the unit runs as
-  `User=roomcadapp` with `ProtectSystem=strict` and `ReadWritePaths=/var/roomcad`
-  (5.3 MEDIUM, from 9.4 UNSAFE as root); `/var/roomcad` **itself** and all three
-  database files are `roomcadapp`-owned; no errors in the journal; `GET /` 200 and
-  `GET /api/rooms` 401 unauthenticated; the legacy `:8443` links still answer 200;
-  and a real login through the public URL returned the room list. An authenticated
-  `GET /api/watch/<name>` opens with `200` and `text/event-stream`, so the new
-  stream caps do not block a legitimate watcher.
+| ID | Item | Status | Outcome / evidence |
+| --- | --- | --- | --- |
+| A1 | `POST /api/login` crashed with `TypeError` on a non-ASCII password — no response, dropped connection, and the failure was never counted, so it escaped the throttle entirely | Done | `password_matches()` compares UTF-8 bytes; a non-ASCII password now also *works* |
+| A2 | `_read_json()` returned a list or scalar for `[]`, `5`, `"x"`, and callers reached for `.get(...)` — an unhandled `AttributeError` on `/api/live-check/` | Done | every body goes through `_read_json_object()`, which answers 400 |
+| A3 | `get_conn()` was an unlocked check-then-act: a leaked connection and a double `init_db`/migration | Done | double-checked under a lock |
+| A4 | `migrate()` unlinked each legacy file before committing its row, so a crash lost the room from both places | Done | the row is committed before the file is removed |
+| A5 | `delete_room()` left the room's `LIVE_SEQ` entry behind, one per name ever seen | Done | pruned with the draft |
+| A6 | `rooms.db.sql` published two real saved rooms in a public repository | Done | structure only; restores into an empty file |
+| A7 | The API ran as root with no sandboxing at all | Done | `User=roomcadapp` plus ten sandbox directives; `systemd-analyze security` 9.4 UNSAFE → 5.3 MEDIUM |
+| A8 | `encode gzip` sat at site level, wrapping the SSE stream | Done | moved onto the static `handle` |
+| A9 | `.gitignore` left `__pycache__`, the downloaded Caddy and `rooms.db` stageable | Done | all ignored |
+| A10 | A drag torn down by blur or pinch left `dragTransactionActive` stuck, so the client silently stopped accepting teammates' edits | Done | one `abortDrag()` path for every non-committing teardown |
+| A11 | Undo during a drag destroyed the user's most recent real history entry | Done | one owner for the drag snapshot; undo and redo cancel the drag |
+| A12 | `liveSeq` was never reset per room, so the first edit in every newly-opened room was refused as stale and discarded | Done | reset when the watched room changes |
+| A13 | A failed live push left `liveUnpublished` set, permanently disabling the drift check | Done | cleared on failure |
+| A14 | Walking in 3D also fired the 2D tool shortcuts (W, D, Delete) | Done | 2D-only keys gated on the mode |
+| A15 | Command-Z inside a text field undid the drawing instead of the text | Done | text-editing chords are left to the browser |
+| A16 | New Room and Open in 3D left the 3D view and its render loop running behind a 2D plan | Done | the change handler follows the mode |
+| A17 | A plain click with the measure tool committed a "0 cm" measurement | Done | a real drag is required |
+| A18 | `#version-modal` had no CSS rule at all | Done | shares `#open-modal`'s overlay |
+| A19 | `drawFixture` built an invalid colour (`"rgb(...)" + "30"`) and silently painted the wrong one | Done | a real `rgba()` |
+| A20 | `dimensionBoxes` was cleared after being filled, and m² captions compared device pixels against CSS pixels | Done | both fixed |
+| A21 | A load naming an unknown furniture kind threw, so the defensive loader could not load the documents it exists for | Done | unknown kinds are dropped, as other unrepairable objects already were |
+| A22 | A hand-edited diagonal wall survived the whole load path, so `detectRooms` reported the wrong room count silently and the 3D collider built a Z-aligned box for it | Done | such walls are dropped on load |
+| A23 | `splitWallsAtJunctions` let two junctions 4 cm apart produce a 4 cm piece that `sanitize` then dropped on reload, so a boundary became a hole | Done | cuts keep `MIN_WALL_LENGTH` apart |
+| A24 | The `width`/`length` clamp claimed a 2–20 m range that `syncExtent()` overwrote on the next line | Done | the extent is derived; the clamp that remains is the plate's real one |
+| A25 | **The 3D loop never stopped** — after one visit to 3D, WebGPU, Rapier and the 680-car traffic model ran at 60 fps behind the 2D editor | Done | `pause()`/`resume()`, wired to the mode switch |
+| A26 | The room was built twice on first 3D entry, the first build discarded unrendered and unlit | Done | `build()` refuses to run before an environment exists |
+| A27 | The sky dome was 200 m and the walkable city ≈272 m, so you could stand outside it | Done | sized from the city's reach, and it follows the viewer |
+| A28 | Physics read the traffic one frame behind what was drawn | Done | the city advances before the physics that consumes it |
+| A29 | Lights and their shadow maps were dropped on every rebuild and never disposed | Done | disposed in `disposeScene` |
+| A30 | The suite had no runner: no timeout, no totals, and a hang produced no usable exit code | Done | `tests/run.sh`, proven to fail on an injected assertion and on a timeout |
+| A31 | Nothing ran the suite automatically, and `deploy.sh` shipped without a gate | Done | CI on push and pull request |
+| A32 | `city-physics` was genuinely flaky — it failed on a machine that was merely busy | Done | the traffic's runtime randomness is swappable and the test seeds it; byte-identical across runs and green under six-way parallel load |
+| A33 | `THIRD_PARTY_NOTICES.md` did not exist, though `RELEASE.md` §1.6 requires it — Rapier (Apache-2.0) was redistributed with no licence header | Done | notices plus both licence texts |
+| A34 | `AGENTS.md` was wrong about the repository in four places | Done | corrected, along with the server README, the root README and `roomcad/README.md` |
+| A35 | The GitHub description said "Shophouse room planner for macOS"; the homepage and topics were wrong too | Done | corrected through the API |
+| A36 | Opening-width limits existed in four places that could drift apart, and `isTyping()` existed twice with different rules | Done | both single-sourced |
+| A37 | 122 new checks across eight test files, and nothing proving they could fail | Done | each was verified to fail against the previous code |
+| B1 | Ceiling lights were dealt out in plan order, so the 17th was dead wherever you stood — and still drawn glowing, so it read as a broken lamp | Done | the pool follows the viewer, nearest-first, and over-budget plans are reported in the inspector. `tests/room-lights.test.mjs` drives the real pool methods and proves the assignment is nearest-first, follows a moving camera and is not redone once settled |
+| B2 | The only shadow-casting street lamp used `bias = -0.004`, the class of value the room's own comments call pure light leak | Done | zero, with a normal bias derived from its texel size as the sun does. `tests/plan-seal.test.mjs` resolves every `shadow.bias` in the file — literal or behind a constant — and refuses a negative one |
+| B3 | `detectRooms()` gave up above 60 000 cells and returned nothing, so every m² caption vanished, the floor area became the bounding box and every wall became draggable | Done | a real memory budget (1 000 000 cells) plus `roomDetectionSkipped()`, surfaced as an inspector warning. `tests/plan-editing.test.mjs` proves a plan the old cap rejected now measures, and one past the new cap reports the skip rather than answering wrongly |
+| B4 | The endpoint drag allowed 15 cm walls while drawing required 30 cm — the file-repair threshold used as the editor's rule, so 20 cm was legal to hold and impossible to make | Done | two named thresholds, the drag on the editor's, and a legacy short wall can be turned or lengthened but not shortened. `tests/wall-lengths.test.mjs` covers all four cases |
+| B5 | A bus drove 13 m off the edge of the city at full cruise. Two defects: the recorded junction decision held only a road **index** (and an index is not a junction — index 0 the two ways names two different junctions), and the stop-for-a-space path overrode `turn`/`mustTurn` without clearing that record, so a compulsory turn at the outermost junction could be lost | Done | the record is `_junctionId(axis, dir, index)`, the override clears it, and `_decideTurn` refuses to act on a "carry on" record where there is no road ahead. Found by fuzzing once the gate was made deterministic; the seed is `hunt-42`, and with the fixes reverted the escape reproduces. `tests/city-turns.test.mjs` pins all of it |
+| T1 | `login.js` — the password gate — had **zero** tests. It has no exports and runs its session probe at import | Done | `tests/login.test.mjs`, 23 checks: the probe shows or hides the form and fails closed when the server is unreachable; the 401 hook `app.js` calls is the same routine; a correct password reloads, a wrong one does not and says so; a network error is reported separately; the field is emptied *before* the request goes out. Proven to bite by three injected regressions |
+| T2 | `app.js` coverage was a few lifted fragments, because it **could not be imported at all** — it imports `walk3d.js`, and the vendored addons behind that import the bare `three` themselves | Done | `tests/harness/three-resolver.mjs` resolves the page's import map for the whole graph, so the real module is loaded: `app-wiring.test.mjs` boots it, lets it adopt the room the server names, fires its own keydown handler, and checks the live stream opens; `app-clicks.test.mjs` clicks the real buttons; `app-internals.test.mjs` covers the escaping boundary, the digest, the export name and the footer thresholds |
+| T3 | `tests/editor-fuzz.test.mjs` compared CSS-pixel coordinates against `canvas.width` — **device** pixels. It passed only because `installDOM()` defaults `dpr` to 1 | Done | the helper uses the CSS box, and the block now runs against a deliberately high-DPI backing store and asserts that it is not vacuous. Against the old helper it fails with `939,861 on 1200x800` |
+| T4 | Nothing limited how many live SSE streams a client could hold, and `request_queue_size` was socketserver's default of 5 | Done | `MAX_WATCHERS_TOTAL` 256 protects the process and `MAX_WATCHERS_PER_SESSION` 16 stops one client starving the rest; both are enforced before the SSE headers are written, so a refusal is a clean 503 that registers nothing. The backlog is 128 |
+| T5 | The only CSRF defence was the `SameSite=Lax` cookie attribute — no token, no `Origin` check — and `POST /api/logout` is deliberately unauthenticated | Done | `_require_same_origin()` refuses a `POST`/`DELETE` whose `Origin`, or `Referer`, does not name the request's own `Host`. A request with **no** `Origin` is still allowed — curl, the suite and same-origin form posts send none — and `/api/login` is covered deliberately, because a cross-site login can force a session and burn the throttle |
+| T6 | `serve.sh` and `install-caddy.sh` downloaded Caddy and executed it with no verification at all | Done | both check the archive against the SHA-512 the release publishes, before extracting it. A mismatch, a missing entry, or a host with no hash tool aborts without running anything. Verified against a real release: genuine verifies, corrupted is rejected, and the logic was re-run under macOS's bash 3.2 |
+| T7 | `install-caddy.sh`'s default target list included `/var/xaios_updater`, another project's directory | Done | the default is RoomCAD's own path only, and an explicit list is still honoured |
+| T8 | Dead code: `CORRIDOR_WIDTH`, `frontageLength`, the write-only `hasDoor`/`hasWindow` sets, the vestigial `score`/`alternatives`, `Editor2D.displaySize()` | Done | all removed, each confirmed unreferenced first. `detectRooms()`'s `hasDoor` **field** was kept — `svg.js` and four test files read it |
+| T9 | Nothing checked that the page can boot: the import map, the module graph, the element ids | Done | `tests/boot.test.mjs`, a boot contract with no browser and no dependencies. It walks the real import graph from both entry modules, resolves every specifier through the import map, refuses an element id the code looks up but the page lacks, and refuses a module nothing loads. All four were injected and caught. **It proves the graph and the DOM contract, not that anything renders** |
+| T10 | `walk3d.js`'s `cityReach()` recomputed `city.js`'s reach formula from four of its constants — a copy that had already drifted once | Done | `City.reachFor(bounds)` is the single source, and the four constants left `walk3d`'s import line |
+| T11 | Per-vehicle-per-frame string keys for the turn control, and a fresh object from `_nextJunction` for every vehicle every frame | Done | the turn-control keys are interned once per city, with strings identical to the hand-built ones; `_nextJunction` takes an optional object to fill, and the two per-frame callers reuse a per-vehicle scratch while the callers that **hold** a result still get a fresh one |
+| T12 | Nothing asserts that `furnitureFootprint()` and `furnitureCenter()` refuse an unknown furniture kind — a deliberate decision held by a comment, not by a test | Open | add a test that an unknown kind is refused, and that the three guarded call sites never reach it. Small |
+| T13 | The non-axis collider branch in `walk3d.js` is unreachable in the app, and no test executes it — "defensive" currently means never run | Open | drive a slanted wall through it directly, so the guard is verified rather than assumed |
+| T14 | `Walk3D.dispose()` has no caller and no test; the `.dispose()` calls in the suite are all `City.dispose()` | Open | build one via `Object.create(Walk3D.prototype)` with fake fields and assert teardown runs clean. `walk3d.js` is importable now, so this is finally possible |
+| T15 | The vendored Rapier build carries no version string, so which upstream release it is cannot be determined from the repository | Open | the version cannot be recovered from a minified wasm-bindgen bundle, but a SHA-256 of `rapier.mjs` can be recorded with a test that fails when it changes — so an upgrade can never again be silent |
+| T16 | `sanitize()` repairs and drops silently: walls under 15 cm, doors on too-short walls, labels with no centre, furniture of an unknown kind, diagonal walls | Open | a judgement call, not a defect: it could report a count the way `roomDetectionSkipped()` already does. "Quiet" is deliberate, and this changes what a user sees, so it needs a decision rather than a patch |
+| T17 | Deploy `10.7` to production — the first deploy to run the hardened unit, which creates the `roomcadapp` account and moves ownership of the database | Done | rehearsed first in a scratch directory against a **copy** of the live database, then backed up (`sqlite3 .backup` to `/var/roomcad/backups/predeploy-10.7-20260916-230142.db`, 35 rows before and after) and deployed. Verified: `version.js` serves 10.7; the unit runs as `roomcadapp` with `ProtectSystem=strict`; `/var/roomcad` itself and all three database files are `roomcadapp`-owned; no errors in the journal; `GET /` 200; `/api/rooms` 401 unauthenticated; the legacy `:8443` links answer 200; a real login through the public URL returned the room list; an authenticated stream opens with `200 text/event-stream` |
+| T18 | Rehearse the hardened deployment **before** trusting it, since it had never run: production was on the old unit, as root and unsandboxed, and `roomcadapp` did not exist | Done | the unit was stood up in `/var/roomcad-rehearsal` (since removed) against a copy of the live database, under the same sandbox directives, as an unprivileged user. It started, refused an unauthenticated call (401), accepted a login, read the live rooms and saved one — which is also what proves `ReadWritePaths` lets it write, WAL sidecars included. It also demonstrated the failure it prevents: with the directory left root-owned the app dies on `PRAGMA journal_mode=WAL` (see N2). Separately: `rsync --delete` has nothing to destroy (the live `web/` and the repo's hold the same 25 files), the Caddy chain is consistent (`roomcad-caddy` runs as `roomcadweb`, its Caddyfile `root:roomcadweb 640`), and T5's check was run against production's own header shapes — 443 → 200, the legacy `:8443` with the port forwarded verbatim → 200, `:8443` with the port stripped from `Host` → 403, cross-site → 403, no `Origin` → 200 |
+| D1 | `furnitureFootprint()` and `furnitureCenter()` stay strict about an unknown kind | Won't fix | `sanitize()` guarantees the invariant on load and the reachable call sites now guard, so a fallback here would hide a broken invariant rather than handle one |
+| D2 | `walk3d.js`'s non-axis collider branch is unreachable | Won't fix | left in place deliberately: it is the collider's own guard against a wall it cannot represent, and it should not depend on another module's filter for correctness. See T13 for the test it still lacks |
+| D3 | `walk3d.dispose()` has no caller | Won't fix | the walkthrough lives for the page's lifetime, so the teardown path is defensive only. See T14 |
+| D4 | `GET /api/session/last` answers `null` with a 200 on an empty database | Won't fix | odd for REST, but a pinned contract in `tests/server-live.test.py` |
+| D5 | `POST /api/logout` needs no valid session | Won't fix | an already-invalid session must still be able to clear its cookie |
+| D6 | `sanitize()` repairs and drops silently | Won't fix | it is the loader's defensive pass and is meant to be quiet. See T16 |
+| D7 | The traffic is deliberately not reproducible in production | Won't fix | the layout is seeded but what the cars do is real `Math.random`, so no two reloads drive identically. `setTransportRandom()` exists so a gate can pin one drive, and nothing in the app calls it |
+| D8 | The vendored Rapier build carries no version string | Won't fix | recorded in `THIRD_PARTY_NOTICES.md`. See T15 for the hash that would at least make a change visible |
+| H1 | Look at the 3D in a WebGPU browser, at night | Waiting | the light-pool and shadow-bias fixes were verified by lifting the real methods and by resolving every `shadow.bias`, but **nothing in this repository renders the scene** — `Walk3D` needs WebGPU and cannot be instantiated headlessly, and `tests/boot.test.mjs` deliberately stops at the module graph. If the normal bias derived for the street lamp's 512² map is wrong for its reach, the symptom would be shadow acne on lit street surfaces |
+| N1 | Which of the green checks are evidence, and which are only guards | Reference | the checks that cannot fail without the fix are named where they live: the 10 acceptance guards in `tests/server-live.test.py` (including "no `Origin` is still accepted") and the "it still works" halves of the login and boot checks. They catch a regression in the fix; they do not detect the absent feature. Nothing else in the suite is in that category |
+| N2 | The service user must own `/var/roomcad` itself, not just `rooms.db` | Reference | SQLite in WAL mode creates `rooms.db-wal` and `rooms.db-shm` beside the database, so a root-owned directory fails at boot on `PRAGMA journal_mode=WAL` with "unable to open database file". `deploy.sh`'s `install -d -o roomcadapp /var/roomcad` is what prevents it — do not "simplify" that into a chown of the three files |
+| N3 | A fresh query string does not re-evaluate an already-imported ES module | Reference | the first version of `login.test.mjs` was built on the opposite assumption and was silently inert: every scenario after the first shared the first one's result, and the checks "passed" against a module that had not run. It loads a fresh copy at a fresh path per scenario instead |
+| N4 | A test that configures its own preconditions can hide the bug it is for | Reference | T3 passed for months because `installDOM()` defaulted `dpr` to 1, making CSS and device pixels the same number. The fix is not only the right comparison but asserting that the two spaces differ, so the check cannot quietly go vacuous again |
