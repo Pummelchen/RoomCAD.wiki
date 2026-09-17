@@ -8,22 +8,23 @@ thing, and `git log` is the record — this file used to carry all of it and bec
 history of the development rather than a tracker. If you need to know whether
 something was done, ask git; if you need to know what is left, read this table.
 
-**Gate:** `./tests/run.sh` — the whole suite, 29 files and 1932 checks. CI runs it
+**Gate:** `./tests/run.sh` — the whole suite, 34 files and 2026 checks. CI runs it
 on every push and pull request. Nothing here is `Done` until that is green.
 
-**Version:** `roomcad/web/version.js` is the only release source. `10.7` is live at
-<https://roomcad.91.99.176.243.nip.io/>; `roomcad/server/deploy.sh` is what ships it.
-There are no tags and no releases yet.
+**Version:** `roomcad/web/version.js` is the only release source. The repository is at
+`10.8`; the live site at <https://roomcad.91.99.176.243.nip.io/> is still `10.7` until
+someone runs `roomcad/server/deploy.sh`, which is what ships it. There are no tags and
+no releases yet. `10.8` is the load that says what it had to repair — the first
+user-facing change since the deploy.
 
 **Codes:** `T` task · `D` deliberate, not a bug · `H` waiting on a human ·
 `N` note. Code-level traps are not repeated here — they live in `AGENTS.md`, this
 repository's one instruction file.
 
-**Counts:** 2 Open · 8 Won't fix · 1 Waiting · 6 Reference.
+**Counts:** 1 Open · 8 Won't fix · 1 Waiting · 6 Reference.
 
 | ID | Item | Status | Detail |
 | --- | --- | --- | --- |
-| T16 | `sanitize()` repairs and drops a loaded document **silently**: a wall under 15 cm, a diagonal wall, a door or window on a wall too short for it, furniture of an unknown kind, a label with no centre | Open | **Decided (owner, this session): report it.** A plan that quietly lost a 12 cm wall is a plan the user believes is intact. To do: `sanitize()` returns what it dropped and what it repaired; the load path surfaces it in the status line and toasts the DROPS, because a healed joint is invisible either way and a discarded wall is real loss. User-facing, so it carries a version bump, and it needs a test that a damaged document reports exactly what it lost |
 | T17 | Seven modules of our own code are still over the 500-line guideline: `city.js` (5299), `walk3d.js` (2843), `editor2d.js` (2126), `app.js` (1820), `store.js` (1466), `styles.css` (1291) and `server/server.py` (1195) | Open | `plan.js` was split first because it is a pure function library, so the split was a **move** — verifiable, and the suite's 1932 checks are unchanged. The rest are not: `city.js` is one class with 123 methods that share instance state, and `walk3d`, `editor2d`, `store` and `app` are the same shape, so splitting each one is a **refactor** of shared state rather than a move, and each needs its own careful pass. `server.py` is additionally coupled to the deploy: `deploy.sh` copies that one file and the unit runs `/var/roomcad/server.py`, so a package would need the deploy, the unit and the docs changed together. Treat `styles.css` separately — one stylesheet is the norm for an app with no build step |
 | D1 | `furnitureFootprint()` and `furnitureCenter()` stay strict about an unknown furniture kind | Won't fix | `sanitize()` guarantees the invariant at the one door a document comes through, and the two reachable call sites guard instead of relying on it. A default here would hide a broken invariant rather than handle one, and a guessed footprint answers "yes" about a position that is wrong. Held now by `tests/furniture-kinds.test.mjs`, which also mutation-checks both halves: the refusal in the two functions and the drop in `sanitize()` |
 | D2 | The two axis-aligned collider cases are left unrotated | Won't fix | a wall along X or along Z gets exactly the axis-aligned box it always had, because those are the only runs this app can produce — `sanitize()` drops a diagonal one — so rotating them would change the geometry of every wall in every room for no gain. A run that is genuinely neither is now oriented to the wall instead of silently assumed vertical; the assumption is what `tests/wall-collider.test.mjs` was written to kill. See N6 |
