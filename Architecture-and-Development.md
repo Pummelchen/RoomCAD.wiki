@@ -34,7 +34,7 @@ Preview. There is no CDN fallback: Three.js and Rapier are vendored under
 ROOMCAD_TEST_TIMEOUT=600 ./tests/run.sh   # seconds per file (default 1800)
 ```
 
-29 files and 1932 checks. `city-fuzz` alone takes about twelve minutes, so the
+41 files and 2405 checks. `city-fuzz` alone takes about twelve minutes, so the
 full sweep is 13–15 minutes and `--fast` is what you iterate with. The same suite
 runs in CI on every push and pull request.
 
@@ -85,3 +85,28 @@ with the server's own Caddy before installing it, and refuses to report success
 until the live URL answers. **The version is not bumped by deploying**: bump
 `roomcad/web/version.js` in the same change as the user-facing fix you are
 shipping.
+
+## Releasing
+
+A deploy is not a release, and the two use different scripts. `./release.sh` cuts
+a release: it is a dry run until you pass `--publish`, and then it tags, packages
+and publishes a GitHub Release. `RELEASE.md` is the standard it implements, and it
+is edited in this repository and nowhere else.
+
+Releases are a **source archive** — nothing here compiles, so there is no binary
+and no architecture to assert. `release.sh` reads the version out of
+`roomcad/web/version.js`, so the tag cannot disagree with what the footer shows; it
+refuses a dirty tree or a branch that is not `main`; it checks the packaged archive
+for the files the standard requires by reading the archive rather than the working
+tree; and after publishing it re-downloads the asset and compares the digest.
+
+The notes live in `docs/release-notes-vX.Y.md`, one section per user-visible change
+with the check that backs it, ending in a checksum block the script substitutes at
+publish time — the committed file keeps the placeholders, so a rebuild can never
+leave a stale digest in the tree.
+
+The first release is **v10.8**, cut from `main`. Its assets are
+`roomcad-10.8-src.tar.gz` and its `.sha256`; the same digest is quoted in the
+release notes, and the archive carries the project's `LICENSE`, its
+`THIRD_PARTY_NOTICES.md` and a `README-binaries.txt` stating the platform floor.
+
